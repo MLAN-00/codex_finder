@@ -243,6 +243,8 @@ const COLUMNS = {
   route: [[null, 'Done'], [null, 'Stop'], [null, 'Leg (ly)', 'num'], [null, 'Jumps', 'num'], [null, 'Missing items to scan'], [null, '']],
 };
 
+const toTop = () => { $('scroller').scrollTop = 0; };
+
 function visible() {
   const words = $('search').value.toLowerCase().split(/\s+/).filter(Boolean);
   const genus = $('genus').value, max = radius();
@@ -263,7 +265,7 @@ function render() {
     if (k) {
       if (k === key) th.ariaSort = dir > 0 ? 'ascending' : 'descending';
       th.append(el('button', {textContent: label + (k === key ? (dir > 0 ? ' ▲' : ' ▼') : ''),
-        onclick: () => { sort[view] = [k, k === key ? -dir : (k === 'count' || k === 'reward' ? -1 : 1)]; render(); }}));
+        onclick: () => { sort[view] = [k, k === key ? -dir : (k === 'count' || k === 'reward' ? -1 : 1)]; render(); toTop(); }}));
     } else th.append(el('button', {textContent: label, disabled: true}));
     return th;
   })));
@@ -528,11 +530,10 @@ $('follow').onclick = () => { manual = null; showError(); showPlace(); load(); }
 document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
   view = b.dataset.view;
   document.querySelectorAll('[data-view]').forEach(o => o.ariaPressed = String(o === b));
-  render(); load();
+  render(); toTop(); load();
 });
-$('region').onchange = () => { save('region', $('region').value); open = null; load(); };
-$('genus').onchange = render;
-$('search').oninput = render;
+$('region').onchange = () => { save('region', $('region').value); open = null; toTop(); load(); };
+$('genus').onchange = $('search').oninput = () => { render(); toTop(); };
 let wait;
 function radiusChanged(delay) { save('radius', $('radius').value); render(); clearTimeout(wait); wait = setTimeout(load, delay); }
 $('radius').oninput = () => { $('radius-slider').value = toSlider(radius()); radiusChanged(700); };

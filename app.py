@@ -124,9 +124,9 @@ def index():
     return render_template("index.html", regions=names, about=config, licence=licence, start={"token": TOKEN, "saved": page_choices()})
 
 
-@app.get("/logo.svg")
-def logo():
-    return send_from_directory(HERE / "assets", "logo.svg")
+@app.get("/<any('logo.svg', 'langforge.png'):name>")
+def picture(name):
+    return send_from_directory(HERE / "assets", name)
 
 
 @app.get("/api/state")

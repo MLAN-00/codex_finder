@@ -197,9 +197,9 @@ class ApiTests(Case):
         self.assertNotIn("ko-fi.com", page())
         config.KOFI = "someone"  # put back by the patch above
         self.assertEqual(page().count("https://ko-fi.com/someone"), 2)
-        logo = self.client.get("/logo.svg")
-        self.assertEqual((logo.status_code, logo.mimetype), (200, "image/svg+xml"))
-        logo.close()
+        for name, kind in (("logo.svg", "image/svg+xml"), ("langforge.png", "image/png")):
+            with self.client.get(f"/{name}") as picture:
+                self.assertEqual((picture.status_code, picture.mimetype), (200, kind))
 
     def test_update_link_can_be_turned_off(self):
         self.write("2026-01-01T100000.01", login("2026-01-01T10:00:00Z", "F1", "Ann"))

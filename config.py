@@ -16,7 +16,7 @@ from pathlib import Path
 VERSION = "0.9.0"
 DEVELOPER = "LangForge"
 PROJECT_URL = "https://github.com/MLAN-00/codex_finder"
-KOFI = ""  # your Ko-fi page name, e.g. "example" for ko-fi.com/example. The coffee buttons appear once it's set.
+KOFI = "langforge"  # the page name in ko-fi.com/langforge. Leave it empty to hide the coffee buttons.
 
 LOCAL = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local" / "share")
 ROAMING = Path(os.environ.get("APPDATA") or Path.home())

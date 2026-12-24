@@ -14,7 +14,7 @@
   <div class="brand">
     <img src="/logo.svg" alt="" width="52" height="52">
     <div>
-      <h1>Codex Finder</h1>
+      <div class="title"><h1>Codex Finder</h1>{{ coffee() }}</div>
       <p id="tally">Reading your progress…</p>
     </div>
   </div>
@@ -67,19 +67,25 @@
 
 <main>
   <p id="summary"></p>
-  <table id="table"><thead></thead><tbody></tbody></table>
-  <details id="marked" hidden><summary></summary><p></p></details>
-  <details id="elsewhere" hidden><summary></summary><p></p></details>
+  <div id="scroller" tabindex="0" role="region" aria-labelledby="summary">
+    <table id="table"><thead></thead><tbody></tbody></table>
+    <details id="marked" hidden><summary></summary><p></p></details>
+    <details id="elsewhere" hidden><summary></summary><p></p></details>
+  </div>
 </main>
 <footer>Locations are commander reports collected by Canonn Research. Something closer may exist that nobody has reported.
-  <span class="footer-links"><a class="pill coffee" id="update" target="_blank" rel="noopener" hidden></a> <button type="button" class="pill" id="open-about">About</button> {{ coffee() }}</span></footer>
+  <span class="footer-links"><a class="pill coffee" id="update" target="_blank" rel="noopener" hidden></a> <button type="button" class="pill" id="open-about">About</button></span></footer>
 <dialog id="about" aria-labelledby="about-title">
   <div class="brand">
     <img src="/logo.svg" alt="" width="72" height="72">
-    <div><h2 id="about-title">Codex Finder</h2><p class="quiet">Version {{ about.VERSION }} by {{ about.DEVELOPER }}</p></div>
+    <div><h2 id="about-title">Codex Finder</h2><p class="quiet">Version {{ about.VERSION }}</p></div>
   </div>
   <p>Finds the nearest reported location of every Elite Dangerous biological you haven't scanned. Free and open source.</p>
-  {% if about.KOFI %}<p class="buttons">{{ coffee() }} <span class="quiet">Entirely optional. Every feature is free.</span></p>{% endif %}
+  <div class="brand maker">
+    <img src="/langforge.png" alt="" width="64" height="64">
+    <div><p>Made by {{ about.DEVELOPER }}</p>
+      {% if about.KOFI %}<p class="buttons">{{ coffee() }} <span class="quiet">Entirely optional. Every feature is free.</span></p>{% endif %}</div>
+  </div>
   <h3>Thanks to</h3>
   <ul>
     <li><span>{{ link("https://canonn.science", "Canonn Research") }} and the commanders who send them reports: locations, bodies and the codex list</span></li>

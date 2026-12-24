@@ -56,6 +56,10 @@ You need 64-bit Windows 10 or 11.
 - There are no adverts, accounts or tracking.
 - Settings and downloads are kept in `%LOCALAPPDATA%\LangForge\CodexFinder`.
 
+## Support
+
+Codex Finder is free, and every feature always will be. If it's been useful, you can [buy me a coffee on Ko-fi](https://ko-fi.com/langforge). It's entirely optional.
+
 ## Thanks to
 
 - [Canonn Research](https://canonn.science), and the commanders who send them reports, for locations, bodies and the codex list
@@ -70,3 +74,5 @@ Codex Finder is free to use, change and share under the [MIT licence](LICENSE). 
 Codex Finder is an unofficial fan-made tool. It is not affiliated with or endorsed by Frontier Developments. Elite Dangerous is a trademark of Frontier Developments plc.
 
 Want to help, or build it yourself? See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+<p align="center"><img src="docs/langforge-banner.png" alt="Made by LangForge" width="600"></p>
