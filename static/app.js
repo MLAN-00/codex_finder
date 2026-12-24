@@ -11,8 +11,21 @@ let scanned = new Set();
 let open = null;      // id of the expanded item
 let loadId = 0, timer = null, lastShip = '';
 
-const saved = (key, fallback) => { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } };
-const save = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
+// --- Choices to remember. The program keeps them in its data folder ---
+const start = JSON.parse($('start').textContent), choices = start.saved;
+const saved = (key, fallback) => choices[key] ?? fallback;
+let unsent = {}, sendTimer = null;
+function save(key, value) {
+  if (value === null) delete choices[key]; else choices[key] = String(value);
+  unsent[key] = value === null ? null : String(value);
+  clearTimeout(sendTimer);
+  sendTimer = setTimeout(sendChoices, 250);
+}
+async function sendChoices() {
+  const batch = unsent;
+  unsent = {};
+  try { await post('/api/choices', batch); } catch { unsent = {...batch, ...unsent}; }  // goes with the next change
+}
 
 function el(tag, props = {}, ...kids) {
   const node = Object.assign(document.createElement(tag), props);
@@ -22,9 +35,9 @@ function el(tag, props = {}, ...kids) {
 
 async function api(path, options) {
   let res;
-  try { res = await fetch(path, options); }
-  catch { throw new Error('Codex Finder has stopped. Start it again with run.bat or F5 in VS Code.'); }
-  const body = await res.json().catch(() => ({error: `The server had a problem (${res.status}). See its window for details.`}));
+  try { res = await fetch(path, {...options, headers: {...options?.headers, 'X-Codex-Token': start.token}}); }
+  catch { throw new Error('Codex Finder has stopped. Close this window and open it again.'); }
+  const body = await res.json().catch(() => ({error: `Something went wrong (${res.status}). The details are in the log: Settings > Open log folder.`}));
   if (!res.ok) throw new Error(body.error || `Error ${res.status}`);
   return body;
 }
@@ -36,6 +49,11 @@ function showError(e, from = 'user') {
   errorFrom = e ? from : null;
   $('error').textContent = e ? e.message : '';
   $('error').hidden = !e;
+}
+
+// Earlier versions kept these in the browser, so bring them across once
+if (!Object.keys(choices).length) {
+  try { for (const [k, v] of Object.entries(localStorage)) if (/^(route.*|dest|percent|max-stops|region|radius)$/.test(k)) save(k, v); } catch {}
 }
 
 const place = () => manual || ship;
@@ -287,6 +305,10 @@ function render() {
       ? `${rows.length}${data.stops.length === 200 ? '+' : ''} systems within ${radiusText()} have two or more items you're missing.`
       : `No system within ${radiusText()} has two or more items you're missing. Try a bigger distance.`;
   }
+  const mine = view === 'items' ? data.marked || [] : [];
+  $('marked').hidden = !mine.length;
+  $('marked').firstChild.textContent = `${mine.length} item${mine.length === 1 ? '' : 's'} you marked as scanned`;
+  $('marked').lastChild.replaceChildren(...mine.flatMap(m => [m.name + ' ', el('button', {type: 'button', className: 'pill', textContent: 'Unmark', onclick: () => mark(m, false)}), ' ']));
   const none = view === 'items' ? data.elsewhere || [] : [];
   $('elsewhere').hidden = !none.length;
   $('elsewhere').firstChild.textContent = `${none.length} missing items have no reported location within this distance` + (region() ? ' in this region' : '');
@@ -299,9 +321,22 @@ const regionName = () => $('region').querySelector(`optgroup option[value="${reg
 const itemsLeft = s => s.items.filter(i => !scanned.has(i.id)).length;
 // A tick you set yourself wins; otherwise a stop is done once it's all scanned, or you've been and gone
 const isDone = s => s.ticked ?? (itemsLeft(s) === 0 || !!(s.arrived && ship?.system !== s.system));
-const keepRoute = () => save('route', JSON.stringify(route));
+const keepRoute = () => save(keepFor(cmdr), JSON.stringify(route));
 const apart = (a, b) => Math.hypot(...a.map((v, k) => v - b[k]));
 const jumps = d => !ship?.jump_range ? '–' : d < 0.01 ? '0' : '≥ ' + Math.ceil(d / ship.jump_range);
+
+let cmdr = null;   // whose route is loaded
+const keepFor = id => `route:${id}`;
+/** Each commander has their own route. */
+function switchCommander(id) {
+  if (id === cmdr) return;
+  const old = saved('route', null);  // from before routes were kept separately
+  if (old && !saved(keepFor(id), null)) save(keepFor(id), old);
+  if (old) save('route', null);
+  if (cmdr) manual = null;
+  cmdr = id; open = null; scanned = new Set();
+  try { route = JSON.parse(saved(keepFor(id), 'null')); } catch { route = null; }
+}
 
 function noteArrival() {
   const stop = route?.stops.find(s => s.system === ship?.system);
@@ -315,7 +350,7 @@ function routeItems(s, auto) {
 }
 
 function renderRoute() {
-  $('elsewhere').hidden = true;
+  $('elsewhere').hidden = $('marked').hidden = true;
   $('table').hidden = !route;
   if (!route) { $('summary').textContent = 'Choose a destination and how far you’re willing to stray from a straight line. A bigger allowance picks up more items.'; return; }
 
@@ -368,7 +403,6 @@ $('percent').oninput = () => { $('percent-slider').value = $('percent').value; }
 $('dest').value = saved('dest', '');
 $('percent').value = $('percent-slider').value = saved('percent', '5');
 $('max-stops').value = saved('max-stops', '');
-try { route = JSON.parse(saved('route', 'null')); } catch {}
 
 function toggle(id) { open = open === id ? null : id; render(); }
 
@@ -377,7 +411,8 @@ async function showMore() {
   try {
     const {places} = await api(`/api/item/${id}?` + params());
     if (!cell.isConnected) return;
-    cell.replaceChildren(el('ol', {}, ...places.map(p => el('li', {}, `${p.system}, ${ly(p.distance)} ly  `, bodyCell(el('span', {className: 'bodies'}), p.id64, p.system, [name], () => drawBodies(p.id64, name, false), false), ' ', ...systemLinks(p)))));
+    cell.replaceChildren(el('ol', {}, ...places.map(p => el('li', {}, `${p.system}, ${ly(p.distance)} ly  `, bodyCell(el('span', {className: 'bodies'}), p.id64, p.system, [name], () => drawBodies(p.id64, name, false), false), ' ', ...systemLinks(p)))),
+      el('button', {type: 'button', textContent: 'Mark as scanned', title: 'For items you scanned that Codex Finder doesn’t know about', onclick: () => mark({id, name}, true)}));
   } catch (e) { cell.textContent = e.message; }
 }
 
@@ -402,16 +437,76 @@ $('map-refresh').onclick = async () => {
   try { showMap(await api('/api/map/refresh', {method: 'POST'})); poll(); } catch (e) { showError(e); }
 };
 
+// --- Commanders and settings ---
+let askedForFolder = false;
+function showCommanders(s) {
+  $('commander-label').hidden = s.commanders.length < 2;
+  if (document.activeElement === $('commander')) return;  // don't change the list while it's in use
+  $('commander').replaceChildren(new Option('Follow active commander', ''), ...s.commanders.map(c => new Option(c.name, c.id)));
+  $('commander').value = s.following ? '' : s.id;
+}
+const post = (path, body) => api(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+$('commander').onchange = async () => {
+  try { await post('/api/settings', {commander: $('commander').value}); $('commander').blur(); showError(); poll(); } catch (e) { showError(e); }
+};
+
+function showSettings(s) {
+  const from = {automatic: 'found automatically', environment: 'set by ED_JOURNAL_DIR', added: 'added by you'};
+  $('journal-list').replaceChildren(...s.journals.map(j => el('li', {}, el('span', {}, j.path + ' ', el('span', {className: 'quiet',
+    textContent: `(${from[j.source]}, ${j.files.toLocaleString('en-GB')} journals)`})),
+    j.source === 'added' ? el('button', {type: 'button', textContent: 'Remove', onclick: () => changeSettings({remove_journals: j.path})}) : '')));
+  if (!s.journals.length) $('journal-list').append(el('li', {textContent: 'No journals found yet.'}));
+  $('srvsurvey-found').textContent = s.srvsurvey ? `Using ${s.srvsurvey}` : 'Not found';
+  $('set-srvsurvey').querySelector('input').value = s.srvsurvey_chosen;
+  $('data-folder').textContent = s.data;
+}
+function settingsError(e) { $('settings-error').textContent = e ? e.message : ''; $('settings-error').hidden = !e; }
+async function changeSettings(change) {
+  try { showSettings(await post('/api/settings', change)); settingsError(); lastShip = ''; poll(); return true; } catch (e) { settingsError(e); }
+}
+async function openSettings() {
+  settingsError();
+  if (!$('settings').open) $('settings').showModal();
+  try { showSettings(await api('/api/settings')); } catch (e) { settingsError(e); }
+}
+$('open-settings').onclick = openSettings;
+$('open-logs').onclick = () => post('/api/logs', {}).catch(settingsError);
+$('close-settings').onclick = () => $('settings').close();
+$('add-journals').onsubmit = async e => {
+  e.preventDefault();
+  const box = e.target.querySelector('input');
+  if (await changeSettings({add_journals: box.value})) box.value = '';
+};
+$('set-srvsurvey').onsubmit = e => { e.preventDefault(); changeSettings({srvsurvey_dir: e.target.querySelector('input').value}); };
+document.querySelectorAll('.browse').forEach(b => b.onclick = async () => {
+  const box = b.form.querySelector('input');
+  b.disabled = true;
+  try { box.value = (await post('/api/browse', {title: box.ariaLabel})).path || box.value; settingsError(); } catch (e) { settingsError(e); }
+  b.disabled = false;
+});
+
+async function mark(item, on) {
+  try { await post('/api/mark', {id: item.id, region: region(), on}); if (on) { open = null; toast(`${item.name} counted as scanned`); } poll(); load(); }
+  catch (e) { showError(e); }
+}
+
 let pollTimer = null;
 async function poll() {
   let wait = 5000;
   try {
     const s = await api('/api/state');
-    ship = s;
     showMap(s.map);
+    if (!s.commander) {
+      ship = null; lastShip = '';
+      if (!askedForFolder) { askedForFolder = true; openSettings(); }
+      throw new Error(s.problem);
+    }
+    switchCommander(s.id);
+    ship = s;
+    showCommanders(s);
     if (s.map.running) wait = 1000;
     noteArrival();
-    const now = JSON.stringify([manual ? 0 : s.system, s.found, s.map.made]);
+    const now = JSON.stringify([s.id, manual ? 0 : s.system, s.found, s.map.made]);
     if (now !== lastShip) { lastShip = now; showPlace(); if (place()?.pos) load(); else showError(new Error('Your current system isn’t in the recent journals. Type a system name.'), 'load'); }
   } catch (e) { showError(e, 'load'); lastShip = ''; }
   clearTimeout(pollTimer);

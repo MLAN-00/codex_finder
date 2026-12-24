@@ -9,12 +9,14 @@ from unittest import mock
 
 import numpy as np
 
+os.environ["CODEX_DATA_DIR"] = tempfile.mkdtemp(prefix="codex-tests-")  # never touch real settings
 sys.path.insert(0, str(Path(__file__).parent.parent))
 import app
 import bodies
 import codex
 import nearby
 import planner
+import progress
 import regions
 
 # Real rows from Canonn's file for Croceum Anemone, plus a repeat and a broken line
@@ -45,12 +47,13 @@ class ApiTests(unittest.TestCase):
         dest = {"system": "End", "id64": "9", "pos": [5000.0, 0, 0], "region": 18}
         for target, name, value in (
                 (app, "store", self.store), (app.location_map, "index", index),
-                (app, "find_system", lambda q: dest), (app.journal, "current", lambda: {"fid": "F0", "pos": [0, 0, 0]}),
-                (codex, "load_reference", lambda: items), (codex, "load_found", lambda *a: set())):
+                (app, "find_system", lambda q: dest), (app, "commander", lambda: ("F0", {"pos": [0, 0, 0]}, {})),
+                (codex, "load_reference", lambda: items), (progress, "found", lambda *a: set()), (progress, "recorded", lambda *a: set())):
             patch = mock.patch.object(target, name, value)
             patch.start()
             self.addCleanup(patch.stop)
         self.client = app.app.test_client()
+        self.client.environ_base["HTTP_X_CODEX_TOKEN"] = app.TOKEN
 
     def test_missing(self):
         got = self.client.get("/api/missing?radius=500").get_json()

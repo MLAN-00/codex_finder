@@ -1,6 +1,7 @@
 """Finds which bodies in a system each biological was reported on, using Canonn's data."""
 import gzip
 import json
+import logging
 import os
 import time
 import urllib.parse
@@ -8,6 +9,8 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 import config
+
+log = logging.getLogger("codexfinder")
 
 
 def _get(path, **params):
@@ -78,7 +81,7 @@ class BodyStore:
             try:
                 data["items"], data["details"] = parse_dump(_get("codex/dump", id=id64), system)
             except (OSError, ValueError) as e:
-                print(f"No system record for {system}, using commander reports instead: {e}")
+                log.warning(f"No system record for {system}, using commander reports instead: {e}")
                 problem, data = e, {"items": {}, "details": {}}
         if not data.get("reports_checked") and any(w not in data["items"] for w in wanted):
             # The system record doesn't list everything, so check the individual reports too
@@ -99,6 +102,6 @@ class BodyStore:
             try:
                 out[id64] = job.result()
             except Exception as e:
-                print(f"Body lookup failed for system {id64}: {e}")
+                log.warning(f"Body lookup failed for system {id64}: {e}")
                 out[id64] = None
         return out

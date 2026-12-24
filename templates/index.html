@@ -13,11 +13,13 @@
     <h1>Codex Finder</h1>
     <p id="tally">Reading your progress…</p>
   </div>
+  <label id="commander-label" hidden>Commander <select id="commander"></select></label>
   <form id="where">
     <label for="system">Measuring from</label>
     <input id="system" autocomplete="off" spellcheck="false">
     <button>Go</button>
     <button type="button" id="follow" hidden>Back to my ship</button>
+    <button type="button" id="open-settings">Settings</button>
   </form>
 </header>
 
@@ -61,10 +63,29 @@
 <main>
   <p id="summary"></p>
   <table id="table"><thead></thead><tbody></tbody></table>
+  <details id="marked" hidden><summary></summary><p></p></details>
   <details id="elsewhere" hidden><summary></summary><p></p></details>
 </main>
 <footer>Locations are commander reports collected by Canonn Research. Something closer may exist that nobody has reported.</footer>
+<dialog id="settings" aria-labelledby="settings-title">
+  <h2 id="settings-title">Settings</h2>
+  <p id="settings-error" role="alert" hidden></p>
+  <h3>Game journals</h3>
+  <p class="quiet">Your position and scans are read from here. Add a folder if yours wasn't found, or to include another Windows user's commanders.</p>
+  <ul id="journal-list"></ul>
+  <form id="add-journals"><input aria-label="Journal folder" placeholder="C:\Users\…\Elite Dangerous" spellcheck="false" required>
+    <button type="button" class="browse">Browse…</button><button>Add</button></form>
+  <h3>SrvSurvey (optional)</h3>
+  <p class="quiet">If you use SrvSurvey, scans it has recorded are counted too.</p>
+  <p id="srvsurvey-found"></p>
+  <form id="set-srvsurvey"><input aria-label="SrvSurvey folder" placeholder="Found automatically" spellcheck="false">
+    <button type="button" class="browse">Browse…</button><button>Save</button></form>
+  <p class="quiet">Codex Finder's own files are in <span id="data-folder"></span></p>
+  <p><button type="button" id="open-logs" title="Details of any problems, useful when reporting one">Open log folder</button></p>
+  <button type="button" id="close-settings">Close</button>
+</dialog>
 <div id="toast" role="status"></div>
+<script id="start" type="application/json">{{ start|tojson }}</script>
 <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>

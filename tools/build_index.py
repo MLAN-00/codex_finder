@@ -1,4 +1,4 @@
-"""Brings data/location_index.npz, the map that comes with the program, up to date.
+"""Brings the codex list and location map that come with the program (in data/) up to date.
 
 Run it before each release:  python tools/build_index.py
 Add --full to rebuild it from nothing, which downloads about 270 MB.
@@ -11,6 +11,7 @@ import codex
 import nearby
 
 if __name__ == "__main__":
+    codex.refresh_reference(codex.SHIPPED_REFERENCE)
     keeper = nearby.MapKeeper(nearby.SHIPPED_PATH)
     if "--full" in sys.argv:
         keeper.index = nearby.Index({})

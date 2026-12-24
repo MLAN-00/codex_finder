@@ -1,11 +1,15 @@
 """Codex Finder: the nearest reported location of every biological you haven't scanned."""
 import json
+import logging
 import math
+import os
+import secrets
 import threading
 import urllib.parse
 import urllib.request
 import webbrowser
 from functools import lru_cache
+from pathlib import Path
 
 from flask import Flask, jsonify, render_template, request
 
@@ -14,11 +18,15 @@ import codex
 import config
 import nearby
 import planner
+import progress
 import regions
 from journal import JournalWatcher
 
 app = Flask(__name__)
 app.json.sort_keys = False
+app.config["MAX_CONTENT_LENGTH"] = 5_000_000
+TOKEN = secrets.token_urlsafe(24)  # only our own page is given this, so other websites can't use the API
+log = logging.getLogger("codexfinder")
 journal = JournalWatcher()
 store = codex.LocationStore()
 location_map = nearby.MapKeeper()
@@ -30,9 +38,17 @@ class UserError(Exception):
 
 
 @app.errorhandler(UserError)
-@app.errorhandler(FileNotFoundError)
 def show_error(e):
     return jsonify(error=str(e)), 400
+
+
+@app.before_request
+def only_our_page():
+    if request.host.split(":")[0] not in ("127.0.0.1", "localhost"):
+        return "", 403  # another site's address pointed at this PC
+    if request.path.startswith("/api/") and not secrets.compare_digest(
+            request.headers.get("X-Codex-Token", "").encode(), TOKEN.encode()):
+        return jsonify(error="Codex Finder has restarted since this page was opened. Reload the page."), 403
 
 
 def number(name, default, low, high):
@@ -47,11 +63,24 @@ def search_radius():
     return number("radius", 1000, 1, 100000)
 
 
+NO_JOURNALS = "Your game journals weren't found. Open Settings and choose the folder they're in."
+
+
+def commander():
+    """(id, details, everyone): the one chosen in the menu, or whoever started playing most recently."""
+    everyone = journal.update()
+    if not everyone:
+        return None, None, {}
+    chosen = config.settings()["commander"]
+    fid = chosen if chosen in everyone else max(everyone, key=lambda f: everyone[f]["session"])
+    return fid, everyone[fid], everyone
+
+
 def context():
     """Position, scope and missing entries for this request."""
-    me = journal.current()
-    if "fid" not in me:
-        raise UserError(f"No commander found in the game journals in {config.JOURNAL_DIR}")
+    fid, me, _ = commander()
+    if not fid:
+        raise UserError(NO_JOURNALS)
     try:
         pos = [float(request.args[k]) for k in "xyz"] if "x" in request.args else me.get("pos")
         region = int(request.args.get("region", 0))
@@ -62,28 +91,50 @@ def context():
     if not 0 <= region < len(regions.NAMES):
         raise UserError("Unknown region")
     items = codex.load_reference()
-    found = codex.load_found(me["fid"], region) & set(items)
+    found = progress.found(fid, me, items, region)
     return pos, region, items, found, [i for i in items if i not in found]
+
+
+def page_choices():
+    """What the page has been asked to remember: filters, distances and each commander's route."""
+    return config.read_json(config.DATA_DIR / "page.json", {})
+
+
+saving = threading.Lock()
+
+
+@app.post("/api/choices")
+def save_choices():
+    """Takes {name: text}, or null to forget one."""
+    d = request.get_json()
+    if not isinstance(d, dict) or not all(v is None or isinstance(v, str) for v in d.values()):
+        raise UserError("Those choices aren't valid")
+    with saving:
+        config.write_json(config.DATA_DIR / "page.json",
+                          {k: v for k, v in {**page_choices(), **d}.items() if v is not None})
+    return jsonify(ok=True)
 
 
 @app.get("/")
 def index():
     names = [{"id": i, "name": n} for i, n in enumerate(regions.NAMES) if n]
-    return render_template("index.html", regions=names)
+    return render_template("index.html", regions=names, start={"token": TOKEN, "saved": page_choices()})
 
 
 @app.get("/api/state")
 def state():
     """Cheap to poll: tells the page when you've jumped or scanned something new."""
-    me = journal.current()
-    if "fid" not in me:
-        raise UserError(f"No commander found in the game journals in {config.JOURNAL_DIR}")
-    region = regions.find_region(*me["pos"]) if "pos" in me else 0
-    found = codex.load_found(me["fid"])
-    here = codex.load_found(me["fid"], region) if region else set()
-    return jsonify(commander=me.get("commander"), system=me.get("system"), pos=me.get("pos"),
-                   region=region, found=[len(found), len(here)], jump_range=me.get("jump_range"),
-                   map=location_map.status())
+    fid, me, everyone = commander()
+    if not fid:
+        return jsonify(commander=None, problem=NO_JOURNALS, map=location_map.status())
+    items = codex.load_reference()
+    region = regions.find_region(*me["pos"]) if me["pos"] else 0
+    here = progress.found(fid, me, items, region) if region else set()
+    names = sorted(((f, m["name"]) for f, m in everyone.items()), key=lambda c: c[1].lower())
+    return jsonify(id=fid, commander=me["name"], system=me["system"], pos=me["pos"], region=region,
+                   found=[len(progress.found(fid, me, items)), len(here)], jump_range=me["jump_range"],
+                   commanders=[{"id": f, "name": n} for f, n in names],
+                   following=config.settings()["commander"] not in everyone, map=location_map.status())
 
 
 @app.get("/api/missing")
@@ -102,7 +153,10 @@ def missing():
         else:
             elsewhere.append(items[i]["name"])
     rows.sort(key=lambda r: r["distance"])
-    return jsonify(rows=rows, elsewhere=sorted(elsewhere), found=len(found), total=len(items),
+    fid, me, _ = commander()
+    by_hand = progress.marked(fid, region) & set(items) - progress.recorded(fid, me, items, region)
+    marked = sorted(({"id": i, "name": items[i]["name"]} for i in by_hand), key=lambda m: m["name"])
+    return jsonify(rows=rows, marked=marked, elsewhere=sorted(elsewhere), found=len(found), total=len(items),
                    genera=sorted({items[i]["genus"] for i in wanted}), progress=store.progress(near))
 
 
@@ -110,6 +164,21 @@ def missing():
 def item(entryid):
     pos, region, *_ = context()
     return jsonify(places=codex.nearest(store, entryid, pos, region, 8, search_radius()))
+
+
+@app.post("/api/mark")
+def mark():
+    """Count an item as scanned, or stop counting it. Takes {id, region, on}."""
+    fid, *_ = commander()
+    try:
+        d = request.get_json()
+        entryid, region, on = int(d["id"]), int(d["region"]), bool(d["on"])
+    except (KeyError, TypeError, ValueError):
+        raise UserError("That item isn't valid")
+    if not fid or entryid not in codex.load_reference() or not 0 <= region < len(regions.NAMES):
+        raise UserError("That item isn't valid")
+    progress.mark(fid, entryid, region, on)
+    return jsonify(ok=True)
 
 
 @app.get("/api/stops")
@@ -165,6 +234,81 @@ def find_bodies():
     return jsonify(body_store.lookup(wanted))
 
 
+# --- Settings ---
+def settings_details():
+    survey = config.srvsurvey_dir()
+    return {"journals": [{"path": str(d), "source": source, "files": sum(1 for _ in d.glob(config.JOURNALS))}
+                         for d, source in config.journal_dirs()],
+            "srvsurvey": str(survey) if survey else None, "srvsurvey_chosen": config.settings()["srvsurvey_dir"],
+            "data": str(config.DATA_DIR)}
+
+
+@app.get("/api/settings")
+def get_settings():
+    return jsonify(settings_details())
+
+
+@app.post("/api/settings")
+def change_settings():
+    """Takes any of {commander, add_journals, remove_journals, srvsurvey_dir}."""
+    d = request.get_json()
+    if not isinstance(d, dict) or not all(isinstance(v, str) for v in d.values()):
+        raise UserError("Those settings aren't valid")
+    d = {k: v.strip().strip('"') for k, v in d.items()}
+    folders = config.settings()["journal_dirs"]
+    if "commander" in d:
+        config.change_settings(commander=d["commander"])
+    if "add_journals" in d:
+        if not config.has_journals(d["add_journals"]):
+            raise UserError("There are no game journals in that folder. Look for files named Journal.….log")
+        if d["add_journals"] not in folders:
+            config.change_settings(journal_dirs=[*folders, d["add_journals"]])
+    if "remove_journals" in d:
+        config.change_settings(journal_dirs=[f for f in folders if f != d["remove_journals"]])
+    if "srvsurvey_dir" in d:
+        if d["srvsurvey_dir"] and not any(Path(d["srvsurvey_dir"]).glob("*-codex.json")):
+            raise UserError("SrvSurvey's progress isn't in that folder. Look for a file ending in -codex.json")
+        config.change_settings(srvsurvey_dir=d["srvsurvey_dir"])
+    return jsonify(settings_details())
+
+
+def choose_folder(title):
+    """Used when the page is in a browser. The Windows app replaces this with its own."""
+    import tkinter
+    from tkinter import filedialog
+    root = tkinter.Tk()
+    try:
+        root.withdraw()
+        root.attributes("-topmost", True)
+        return filedialog.askdirectory(parent=root, title=title, mustexist=True) or ""
+    finally:
+        root.destroy()
+
+
+browsing = threading.Lock()
+
+
+@app.post("/api/browse")
+def browse():
+    """Show Windows' folder chooser. A web page can't find out a folder's location by itself."""
+    title = str(request.get_json().get("title", "Choose a folder"))
+    if not browsing.acquire(blocking=False):
+        raise UserError("The folder chooser is already open. It may be behind this window.")
+    try:
+        return jsonify(path=choose_folder(title))
+    except (ImportError, RuntimeError) as e:
+        raise UserError(f"The folder chooser couldn't be opened, so type the folder instead ({e})")
+    finally:
+        browsing.release()
+
+
+@app.post("/api/logs")
+def open_logs():
+    config.LOG_DIR.mkdir(parents=True, exist_ok=True)
+    os.startfile(config.LOG_DIR)
+    return jsonify(ok=True)
+
+
 @app.post("/api/map/refresh")
 def refresh_map():
     location_map.start()
@@ -206,6 +350,8 @@ def system():
 
 
 if __name__ == "__main__":
+    # For development: the page in a browser. desktop.py is the Windows app.
+    config.start_logging()
     url = f"http://127.0.0.1:{config.PORT}"
     print(f"Codex Finder is running at {url}  (Ctrl+C to stop)")
     location_map.keep_fresh()

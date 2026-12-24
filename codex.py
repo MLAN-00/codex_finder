@@ -1,4 +1,5 @@
 """What exists, what you've found, and where the rest has been reported."""
+import gzip
 import json
 import math
 import os
@@ -6,6 +7,7 @@ import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from threading import Lock
 
 import numpy as np
@@ -18,6 +20,7 @@ EMPTY = {
 }
 
 
+SHIPPED_REFERENCE = Path(__file__).parent / "data" / "codex_ref.json"
 SOL_ID64 = 10477373803
 
 
@@ -27,30 +30,62 @@ def drop_bad_positions(d):
     return d if good.all() else {k: v[good] for k, v in d.items()}
 
 
-def load_reference():
-    """{entryid: {...}} for every biological codex entry."""
-    raw = json.loads((config.SRVSURVEY_DIR / "codexRef.json").read_text("utf-8-sig"))
+def _slim(raw):
+    """Just the biological entries, and the details used here."""
+    return [{k: e.get(k) for k in ("entryid", "name", "english_name", "sub_class", "reward")}
+            for e in raw.values() if e.get("hud_category") == "Biology"]
+
+
+def refresh_reference(path=None):
+    """Download the latest list of codex entries from Canonn."""
+    req = urllib.request.Request(f"{config.CANONN_API_URL}/codex/ref", headers={"User-Agent": config.USER_AGENT})
+    with urllib.request.urlopen(req, timeout=40) as r:
+        raw = r.read()
+    entries = _slim(json.loads(gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw))
+    if len(entries) < 0.9 * len(load_reference()):
+        raise ValueError(f"Canonn's codex list looks incomplete ({len(entries)} items)")
+    config.write_json(path or config.CACHE_DIR / "codex_ref.json", entries)
+
+
+def _parse_reference(entries):
     items = {}
-    for e in raw.values():
-        if e["hud_category"] != "Biology":
-            continue
+    for e in entries:
         name = e["english_name"]
         # "Recepta Umbrux - Orange" -> Recepta; older types use their class, e.g. "Brain Tree"
         genus = name.split()[0] if " - " in name else e["sub_class"]
-        items[int(e["entryid"])] = {
-            "id": int(e["entryid"]), "name": name, "genus": genus, "reward": e.get("reward") or 0}
+        items[int(e["entryid"])] = {"id": int(e["entryid"]), "name": name, "genus": genus,
+                                    "variant": e["name"].lower(), "reward": e.get("reward") or 0}
     return items
 
 
-def load_found(fid, region=0):
-    """Entry ids you've scanned: anywhere (region=0), or in one region."""
-    suffix = f"-{region}" if region else ""
-    path = config.SRVSURVEY_DIR / f"{fid}-codex{suffix}.json"
-    if not path.exists():
-        if region:
-            return set()  # nothing found there yet
-        raise FileNotFoundError(f"SrvSurvey has no codex progress for this commander ({path})")
-    return {int(k) for k in json.loads(path.read_text("utf-8-sig"))["codexFirsts"]}
+_reference = {}  # (path, modified time) -> parsed list, for the newest file only
+
+
+def load_reference():
+    """{entryid: {...}} for every biological codex entry."""
+    for path in (config.CACHE_DIR / "codex_ref.json", SHIPPED_REFERENCE):
+        try:
+            key = path, path.stat().st_mtime_ns
+            if key not in _reference:
+                items = _parse_reference(json.loads(path.read_text("utf-8")))
+                if not items:
+                    continue
+                _reference.clear()
+                _reference[key] = items
+                return items
+            return _reference[key]
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue  # missing or damaged: use the one that came with the program
+    return {}
+
+
+def srvsurvey_found(fid, region=0, since=""):
+    """Entry ids SrvSurvey has recorded: anywhere (region=0), or in one region."""
+    folder = config.srvsurvey_dir()
+    if not folder:
+        return set()
+    saved = config.read_json(folder / f"{fid}-codex{f'-{region}' if region else ''}.json", {})
+    return {int(k) for k, when in (saved.get("codexFirsts") or {}).items() if str(when)[:19] > since[:19]}
 
 
 def parse_dump(text):

@@ -8,6 +8,7 @@ Canonn adds new reports to the end of its files. The map remembers how long each
 so a refresh asks only for what has been added since, not the whole 270 MB or so.
 """
 import http.client
+import logging
 import os
 import threading
 import time
@@ -20,6 +21,8 @@ import numpy as np
 
 import codex
 import config
+
+log = logging.getLogger("codexfinder")
 
 SHIPPED_PATH = Path(__file__).parent / "data" / "location_index.npz"
 CELL = 250  # ly
@@ -156,9 +159,9 @@ class MapKeeper:
                 maps.append(Index.load(p))
             except (OSError, ValueError, KeyError, zlib.error) as e:
                 if p == shipped:
-                    print(f"Couldn't read the location map {p}: {e}")
+                    log.warning(f"Couldn't read the location map {p}: {e}")
             except Exception as e:  # a damaged file can fail in many ways, and there's another copy
-                print(f"Ignoring the damaged location map {p}: {e}")
+                log.warning(f"Ignoring the damaged location map {p}: {e}")
         self.index = max(maps, key=lambda m: m.made, default=Index({}))
 
     def status(self):
@@ -189,6 +192,10 @@ class MapKeeper:
 
     def _refresh(self):
         try:
+            try:
+                codex.refresh_reference()
+            except (OSError, ValueError) as e:
+                log.warning(f"Couldn't refresh the codex list, so using the one we have: {e}")
             self.update(codex.load_reference())
         except Exception as e:
             self.error = str(e)

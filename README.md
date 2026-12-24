@@ -4,8 +4,21 @@ Lists every Elite Dangerous biological you haven't scanned, with the nearest rep
 
 ## Run it
 
-1. Double-click `run.bat`. The first run sets up Python packages, then your browser opens at http://127.0.0.1:5077.
-2. To run it from VS Code instead, open this folder, open `app.py`, choose the `.venv` interpreter if asked, and press **F5** > **Python File**.
+Double-click `run.bat`. It needs [Python](https://www.python.org/downloads/) 3.11 or later. The first run sets up the packages, which takes a minute, then Codex Finder opens in its own window.
+
+It also needs Microsoft's WebView2 Runtime, which most Windows PCs already have. If yours doesn't, Codex Finder offers to open the download page.
+
+If something goes wrong, **Settings > Open log folder** shows the details.
+
+If your game journals aren't found, **Settings** opens so you can choose the folder. You don't need SrvSurvey, but if you have it, scans it has recorded are counted too.
+
+## Commanders
+
+If you have more than one account, choose a commander at the top of the page. **Follow active commander** shows whoever logged in most recently. Each commander has their own position, scans and route. To include commanders from another Windows user, add their journal folder in **Settings**.
+
+Scans come from your journals, so any made on another PC may be missing. Click an item and press **Mark as scanned** to count it. Items you've marked are listed below the table, where you can unmark them.
+
+Scans from before a save reset aren't counted, nor is anything from the separate Legacy galaxy.
 
 ## Choose how far to look
 
@@ -29,24 +42,34 @@ The route stays fixed as you fly. Stops tick themselves off once you've scanned 
 
 | What | Source |
 |---|---|
-| What you've scanned | SrvSurvey's `<FID>-codex.json` files (read only) |
-| Where you are | The newest game journal (read only) |
+| What you've scanned | The game's journals and, if installed, SrvSurvey's `<FID>-codex.json` files (read only) |
+| List of biologicals | Canonn Research's codex list |
+| Where you are | The game's journals (read only) |
 | Reported locations | Canonn Research's public codex files |
 | Bodies, arrival distance and gravity | Canonn Research's system lookup |
 | System names and positions | Spansh |
 
-SrvSurvey must be running while you play for new scans to count. The page checks for jumps and new scans every 5 seconds.
+The page checks for jumps and new scans every 5 seconds.
 
 ## Files
 
+Your settings, marks and downloads are kept in `%LOCALAPPDATA%\Langsoft\CodexFinder`, not in the program's folder. Where this page says `cache/`, it means the one in there.
+
+- `desktop.py`: the Windows app, which shows the page in its own window
 - `app.py`: web server and API
-- `codex.py`: codex list, your progress, downloads and distance searches
+- `codex.py`: codex list, SrvSurvey's records, downloads and distance searches
+- `progress.py`: adds up what you've scanned, including items marked by hand
 - `nearby.py`: works out which location files are worth downloading
 - `bodies.py`: finds which body each item is on
 - `planner.py`: route planning
-- `journal.py`: reads your commander and position
+- `journal.py`: reads every commander's position and scans
 - `regions.py`: galactic region lookup
-- `config.py`: folders, port and cache age
+- `config.py`: settings and finding folders
 - `templates/`, `static/`: the page
-- `tools/build_index.py`: updates the map that comes with the program (run before each release)
+- `tools/build_index.py`: updates the codex list and map that come with the program (run before each release)
 - `tests/`: run with `python -m unittest discover tests`
+
+## For developers
+
+- To work on the page in a browser, run `python app.py` (or press **F5** in VS Code). It opens at http://127.0.0.1:5077.
+- To build the `.exe`, run `pip install -r requirements-dev.txt`, then `python -m PyInstaller --noconfirm CodexFinder.spec`. The result is the whole `dist/CodexFinder` folder, not just the `.exe` inside it.

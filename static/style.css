@@ -4,6 +4,13 @@ body { margin:0 auto; max-width:1440px; padding:24px; background:var(--bg); colo
 header { display:flex; flex-wrap:wrap; gap:16px 32px; justify-content:space-between; align-items:end }
 h1 { margin:0; font-size:26px; font-weight:600 }
 p { margin:0 }
+.quiet,#srvsurvey-found { overflow-wrap:anywhere }
+dialog { width:min(680px,92vw); padding:24px; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:10px }
+dialog::backdrop { background:#000a }
+dialog h2 { margin:0; font-size:20px; font-weight:600 } dialog h3 { margin:20px 0 4px; font-size:15px; font-weight:600 }
+dialog form { margin-top:8px } dialog form input { flex:1; min-width:0 } dialog input,dialog button { background:var(--bg) }
+dialog ul { margin:8px 0; padding:0; list-style:none } dialog li { display:flex; gap:10px; align-items:center; justify-content:space-between; padding:4px 0; overflow-wrap:anywhere }
+#set-srvsurvey { margin-bottom:18px } #close-settings { margin-top:18px } #settings-error { color:#ff8a7a }
 #map { display:flex; gap:8px; align-items:center }
 #tally,#summary,#map-age,footer,label { color:var(--dim) }
 form,label { display:flex; gap:8px; align-items:center }
