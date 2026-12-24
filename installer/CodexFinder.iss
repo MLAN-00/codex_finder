@@ -1,4 +1,4 @@
-; Builds the installer. tools/build_release.py runs this with /DAppVersion=x.y.z
+﻿; Builds the installer. tools/build_release.py runs this with /DAppVersion=x.y.z
 #ifndef AppVersion
   #error Run tools/build_release.py instead of opening this directly
 #endif
@@ -27,6 +27,24 @@ OutputBaseFilename=CodexFinder-{#AppVersion}-setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+; Uses Windows' language if it's one of these, and asks otherwise
+ShowLanguageDialog=auto
+
+[Languages]
+Name: "en"; MessagesFile: "compiler:Default.isl"
+Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
+Name: "de"; MessagesFile: "compiler:Languages\German.isl"
+Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
+Name: "ptbr"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
+
+[CustomMessages]
+DeleteData=Also delete your Codex Finder settings, marked items and downloads?
+fr.DeleteData=Supprimer aussi vos paramètres, éléments marqués et téléchargements de Codex Finder ?
+de.DeleteData=Auch deine Einstellungen, markierten Einträge und Downloads von Codex Finder löschen?
+es.DeleteData=¿Eliminar también los ajustes, los elementos marcados y las descargas de Codex Finder?
+ru.DeleteData=Удалить также настройки, отмеченные объекты и загрузки Codex Finder?
+ptbr.DeleteData=Excluir também as configurações, os itens marcados e os downloads do Codex Finder?
 
 [Tasks]
 Name: desktopicon; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
@@ -84,6 +102,6 @@ var
 begin
   Data := ExpandConstant('{localappdata}\{#Developer}\CodexFinder');
   if (Step = usPostUninstall) and DirExists(Data) and not UninstallSilent then
-    if MsgBox('Also delete your Codex Finder settings, marked items and downloads?', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+    if MsgBox(CustomMessage('DeleteData'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
       DelTree(Data, True, True, True);
 end;

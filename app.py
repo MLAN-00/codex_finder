@@ -16,12 +16,14 @@ from flask import Flask, jsonify, render_template, request, send_from_directory
 import bodies
 import codex
 import config
+import language
 import nearby
 import planner
 import progress
 import regions
 import updates
 from journal import JournalWatcher
+from language import t
 
 HERE = Path(__file__).parent
 app = Flask(__name__)
@@ -36,7 +38,10 @@ body_store = bodies.BodyStore()
 
 
 class UserError(Exception):
-    """A problem worth showing on the page as it is."""
+    """A problem worth showing on the page. Takes the name of a text in locales/."""
+
+    def __init__(self, key, **values):
+        super().__init__(t(key, **values))
 
 
 @app.errorhandler(UserError)
@@ -50,7 +55,7 @@ def only_our_page():
         return "", 403  # another site's address pointed at this PC
     if request.path.startswith("/api/") and not secrets.compare_digest(
             request.headers.get("X-Codex-Token", "").encode(), TOKEN.encode()):
-        return jsonify(error="Codex Finder has restarted since this page was opened. Reload the page."), 403
+        return jsonify(error=t("error_restarted")), 403
 
 
 def number(name, default, low, high):
@@ -58,14 +63,11 @@ def number(name, default, low, high):
     try:
         return min(max(float(request.args.get(name) or default), low), high)
     except ValueError:
-        raise UserError(f"“{name}” must be a number")
+        raise UserError("error_number", name=name)
 
 
 def search_radius():
     return number("radius", 1000, 1, 100000)
-
-
-NO_JOURNALS = "Your game journals weren't found. Open Settings and choose the folder they're in."
 
 
 def commander():
@@ -82,16 +84,16 @@ def context():
     """Position, scope and missing entries for this request."""
     fid, me, _ = commander()
     if not fid:
-        raise UserError(NO_JOURNALS)
+        raise UserError("error_journals")
     try:
         pos = [float(request.args[k]) for k in "xyz"] if "x" in request.args else me.get("pos")
         region = int(request.args.get("region", 0))
     except (KeyError, ValueError):
-        raise UserError("That position or region isn't valid")
+        raise UserError("error_position")
     if not pos:
-        raise UserError("Your current system isn't in the recent journals. Type a system name instead.")
+        raise UserError("error_system")
     if not 0 <= region < len(regions.NAMES):
-        raise UserError("Unknown region")
+        raise UserError("error_region")
     items = codex.load_reference()
     found = progress.found(fid, me, items, region)
     return pos, region, items, found, [i for i in items if i not in found]
@@ -110,7 +112,7 @@ def save_choices():
     """Takes {name: text}, or null to forget one."""
     d = request.get_json()
     if not isinstance(d, dict) or not all(v is None or isinstance(v, str) for v in d.values()):
-        raise UserError("Those choices aren't valid")
+        raise UserError("error_choices")
     with saving:
         config.write_json(config.DATA_DIR / "page.json",
                           {k: v for k, v in {**page_choices(), **d}.items() if v is not None})
@@ -119,9 +121,11 @@ def save_choices():
 
 @app.get("/")
 def index():
-    names = [{"id": i, "name": n} for i, n in enumerate(regions.NAMES) if n]
+    code = language.choose()
+    names = [{"id": i, "name": language.region(i, n)} for i, n in enumerate(regions.NAMES) if n]
     licence = (HERE / "LICENSE").read_text("utf-8")
-    return render_template("index.html", regions=names, about=config, licence=licence, start={"token": TOKEN, "saved": page_choices()})
+    return render_template("index.html", regions=names, about=config, licence=licence, t=language.html, languages=language.NAMES,
+                           start={"token": TOKEN, "saved": page_choices(), **language.details(code)})
 
 
 @app.get("/<any('logo.svg', 'langforge.png'):name>")
@@ -134,7 +138,7 @@ def state():
     """Cheap to poll: tells the page when you've jumped or scanned something new."""
     fid, me, everyone = commander()
     if not fid:
-        return jsonify(commander=None, problem=NO_JOURNALS, map=location_map.status())
+        return jsonify(commander=None, problem=t("error_journals"), map=location_map.status())
     items = codex.load_reference()
     region = regions.find_region(*me["pos"]) if me["pos"] else 0
     here = progress.found(fid, me, items, region) if region else set()
@@ -183,9 +187,9 @@ def mark():
         d = request.get_json()
         entryid, region, on = int(d["id"]), int(d["region"]), bool(d["on"])
     except (KeyError, TypeError, ValueError):
-        raise UserError("That item isn't valid")
+        raise UserError("error_item")
     if not fid or entryid not in codex.load_reference() or not 0 <= region < len(regions.NAMES):
-        raise UserError("That item isn't valid")
+        raise UserError("error_item")
     progress.mark(fid, entryid, region, on)
     return jsonify(ok=True)
 
@@ -220,7 +224,7 @@ def route():
     max_stops = int(number("max_stops", 0, 0, 1000)) or None
     dest = find_system(request.args.get("dest", ""))
     if math.dist(pos, dest["pos"]) < 1:
-        raise UserError("You're already there. Choose a destination somewhere else.")
+        raise UserError("error_there")
     wanted = location_map.index.along(wanted, pos, dest["pos"], percent)
     store.ensure(wanted)
     p = store.progress(wanted)
@@ -239,7 +243,7 @@ def find_bodies():
         wanted = [(str(int(s["id64"])), str(s["system"]), [str(i) for i in s["items"]])
                   for s in request.get_json()[:20]]
     except (KeyError, TypeError, ValueError):
-        raise UserError("That body lookup isn't valid")
+        raise UserError("error_bodies")
     return jsonify(body_store.lookup(wanted))
 
 
@@ -249,7 +253,8 @@ def settings_details():
     return {"journals": [{"path": str(d), "source": source, "files": sum(1 for _ in d.glob(config.JOURNALS))}
                          for d, source in config.journal_dirs()],
             "srvsurvey": str(survey) if survey else None, "srvsurvey_chosen": config.settings()["srvsurvey_dir"],
-            "check_updates": config.settings()["check_updates"], "data": str(config.DATA_DIR)}
+            "check_updates": config.settings()["check_updates"],
+            "language": config.settings()["language"], "data": str(config.DATA_DIR)}
 
 
 @app.get("/api/settings")
@@ -259,26 +264,28 @@ def get_settings():
 
 @app.post("/api/settings")
 def change_settings():
-    """Takes any of {commander, add_journals, remove_journals, srvsurvey_dir, check_updates}."""
+    """Takes any of {commander, add_journals, remove_journals, srvsurvey_dir, check_updates, language}."""
     d = request.get_json()
     if not isinstance(d, dict) or not all(isinstance(v, str) for v in d.values()):
-        raise UserError("Those settings aren't valid")
+        raise UserError("error_settings")
     d = {k: v.strip().strip('"') for k, v in d.items()}
     folders = config.settings()["journal_dirs"]
     if "commander" in d:
         config.change_settings(commander=d["commander"])
     if d.get("check_updates") in ("on", "off"):
         config.change_settings(check_updates=d["check_updates"])
+    if d.get("language") in ("", *language.NAMES):
+        config.change_settings(language=d["language"])
     if "add_journals" in d:
         if not config.has_journals(d["add_journals"]):
-            raise UserError("There are no game journals in that folder. Look for files named Journal.….log")
+            raise UserError("error_no_journals")
         if d["add_journals"] not in folders:
             config.change_settings(journal_dirs=[*folders, d["add_journals"]])
     if "remove_journals" in d:
         config.change_settings(journal_dirs=[f for f in folders if f != d["remove_journals"]])
     if "srvsurvey_dir" in d:
         if d["srvsurvey_dir"] and not any(Path(d["srvsurvey_dir"]).glob("*-codex.json")):
-            raise UserError("SrvSurvey's progress isn't in that folder. Look for a file ending in -codex.json")
+            raise UserError("error_srvsurvey")
         config.change_settings(srvsurvey_dir=d["srvsurvey_dir"])
     return jsonify(settings_details())
 
@@ -302,13 +309,13 @@ browsing = threading.Lock()
 @app.post("/api/browse")
 def browse():
     """Show Windows' folder chooser. A web page can't find out a folder's location by itself."""
-    title = str(request.get_json().get("title", "Choose a folder"))
+    title = str(request.get_json().get("title", ""))
     if not browsing.acquire(blocking=False):
-        raise UserError("The folder chooser is already open. It may be behind this window.")
+        raise UserError("error_browsing")
     try:
         return jsonify(path=choose_folder(title))
     except (ImportError, RuntimeError) as e:
-        raise UserError(f"The folder chooser couldn't be opened, so type the folder instead ({e})")
+        raise UserError("error_browse", error=e)
     finally:
         browsing.release()
 
@@ -339,20 +346,20 @@ def find_system(q):
     """Look a system name up on Spansh."""
     q = q.strip()
     if not q:
-        raise UserError("Type a system name")
+        raise UserError("error_no_name")
     url = f"{config.SPANSH_SYSTEMS_URL}?{urllib.parse.urlencode({'q': q})}"
     try:
         req = urllib.request.Request(url, headers={"User-Agent": config.USER_AGENT})
         with urllib.request.urlopen(req, timeout=15) as r:
             matches = json.load(r).get("min_max", [])
     except (OSError, ValueError) as e:
-        raise UserError(f"Couldn't reach Spansh to look that up ({e})")
+        raise UserError("error_spansh", error=e)
     for m in matches:
         if m["name"].lower() == q.lower():
             pos = [m["x"], m["y"], m["z"]]
             return {"system": m["name"], "id64": str(m["id64"]), "pos": pos, "region": regions.find_region(*pos)}
     hint = ", ".join(m["name"] for m in matches[:4])
-    raise UserError(f"Spansh doesn't know “{q}”." + (f" Did you mean: {hint}?" if hint else ""))
+    raise UserError("error_unknown_hint" if hint else "error_unknown", name=q, hint=hint)
 
 
 @app.get("/api/system")

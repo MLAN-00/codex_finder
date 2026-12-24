@@ -19,6 +19,7 @@ Run the tests with `python -m unittest discover tests`. GitHub also runs them on
 | Reported locations | Canonn Research's public codex files |
 | Bodies, arrival distance and gravity | Canonn Research's system lookup |
 | System names and positions | Spansh |
+| Region names in other languages | Elite Dangerous Almanac, which read them from the game |
 
 These are run by volunteers, so please go easy on them: keep results, ask only for what's needed, and don't add requests that repeat quickly.
 
@@ -37,10 +38,24 @@ Canonn has one file per biological, covering the whole galaxy. `data/location_in
 - `planner.py`: route planning
 - `regions.py`: galactic region lookup
 - `updates.py`: checks for a new version
+- `language.py`, `locales/`: the wording in each language
 - `config.py`: version, settings and finding folders
 - `tools/`, `installer/`: for making releases
 
 User data is kept in `%LOCALAPPDATA%\LangForge\CodexFinder`. Set `CODEX_DATA_DIR` to use another folder while testing.
+
+## Translations
+
+Each language has one file in `locales/`, such as `fr.json`. To correct one, edit the text on the right of each line and open a pull request.
+
+- `text` is the app's wording. Keep blanks such as `{system}` exactly as they are; you can move them within the sentence.
+- Texts that count things have several forms, such as `one` and `other`. Russian also has `few` and `many`.
+- `names` holds item colours and types. Please use the game's own wording. In names with a `*`, that's where the Latin word goes.
+- `regions` holds the game's region names, only where they differ from English. Apart from French, the game leaves most in English.
+
+To see your changes, choose the language in **Settings**, then reload the page. The tests check that nothing is missing. If you add wording to the app, put it in `en.json` and every other file.
+
+The installer's one extra question is in `installer/CodexFinder.iss`.
 
 ## Make a release
 

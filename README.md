@@ -11,6 +11,7 @@ A free Windows app for Elite Dangerous explorers. It lists every biological you 
 - **Route:** plan a trip that picks up missing biologicals along the way
 - Updates by itself as you jump and scan
 - Works with several commanders
+- In English, French, German, Spanish, Russian and Brazilian Portuguese
 
 ## Install
 
@@ -34,6 +35,8 @@ You need 64-bit Windows 10 or 11.
 
 **Get the latest reports.** **Update locations** fetches the newest reports for the items you're looking at. They also renew every 7 days. **Refresh map** checks for items reported in new areas, and happens by itself once a day while the app is open.
 
+**Change the language.** It follows the language you play the game in. To choose another, use **Settings > Language**.
+
 ## Questions
 
 **It can't find my journals.** Open **Settings** and choose the folder with files named `Journal.….log`. You can also add another Windows user's folder there.
@@ -45,6 +48,8 @@ You need 64-bit Windows 10 or 11.
 **Is there somewhere closer?** Possibly. Locations are reports from other commanders, so there may be a nearer one nobody has reported.
 
 **What does "Jumps" mean?** The fewest possible jumps, using your ship's best range from the journal. It ignores neutron boosts and gaps between stars.
+
+**A translation reads oddly.** The translations are machine-made first drafts, and corrections from native speakers are very welcome. [Report it](https://github.com/MLAN-00/codex_finder/issues), or see [how to edit them](CONTRIBUTING.md#translations). Colours may be named differently from the game.
 
 **Something went wrong.** **Settings > Open log folder** has the details. Please include them if you [report a problem](https://github.com/MLAN-00/codex_finder/issues), but check them for anything private first.
 
@@ -66,6 +71,7 @@ Codex Finder is free, and every feature always will be. If it's been useful, you
 - [Spansh](https://spansh.co.uk) for system names and positions
 - [SrvSurvey](https://github.com/njthomson/SrvSurvey) by CMDR Grinning2001 for optional extra scan records
 - [EliteDangerousRegionMap](https://github.com/klightspeed/EliteDangerousRegionMap) by Ben Peddell for the galactic region map
+- [Elite Dangerous Almanac](https://github.com/Elite-Dangerous-Almanac/Almanac-Core) for the game's region names in other languages
 
 ## Licence
 

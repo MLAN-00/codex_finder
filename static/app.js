@@ -1,5 +1,26 @@
 const $ = id => document.getElementById(id);
-const ly = n => n.toLocaleString('en-GB', {minimumFractionDigits: 1, maximumFractionDigits: 1});
+
+// --- Language. The texts come from locales/, and the server has already filled any gaps with English ---
+const start = JSON.parse($('start').textContent), choices = start.saved;
+const plural = new Intl.PluralRules(start.code);
+const num = (n, places) => n.toLocaleString(start.code, places === undefined ? {} : {minimumFractionDigits: places, maximumFractionDigits: places});
+/** A text by name. {n} also picks between singular and plural forms. */
+function t(key, values = {}) {
+  let text = start.text[key];
+  if (typeof text === 'object') text = text[plural.select(values.n)] ?? text.other;
+  return text.replace(/\{(\w+)\}/g, (_, k) => typeof values[k] === 'number' ? num(values[k]) : values[k]);
+}
+const ly = n => num(n, 1);
+const lightYears = n => `${ly(n)} ${t('ly')}`;
+/** An item or type as shown. Everywhere else uses the English name, because lookups depend on it. */
+function shown(name) {
+  if (start.names[name]) return start.names[name];
+  const [species, colour] = name.split(' - ');
+  if (colour) return `${species} - ${start.names[colour] ?? colour}`;
+  const gap = name.indexOf(' '), pattern = start.names['* ' + name.slice(gap + 1)];   // such as Roseum Brain Tree
+  return pattern ? pattern.replace('*', name.slice(0, gap)) : name;
+}
+const byText = (a, b) => a.localeCompare(b, start.code);
 
 let ship = null;      // where the game says you are
 let manual = null;    // a system you typed, if any
@@ -12,7 +33,6 @@ let open = null;      // id of the expanded item
 let loadId = 0, timer = null, lastShip = '';
 
 // --- Choices to remember. The program keeps them in its data folder ---
-const start = JSON.parse($('start').textContent), choices = start.saved;
 const saved = (key, fallback) => choices[key] ?? fallback;
 let unsent = {}, sendTimer = null;
 function save(key, value) {
@@ -36,9 +56,9 @@ function el(tag, props = {}, ...kids) {
 async function api(path, options) {
   let res;
   try { res = await fetch(path, {...options, headers: {...options?.headers, 'X-Codex-Token': start.token}}); }
-  catch { throw new Error('Codex Finder has stopped. Close this window and open it again.'); }
-  const body = await res.json().catch(() => ({error: `Something went wrong (${res.status}). The details are in the log: Settings > Open log folder.`}));
-  if (!res.ok) throw new Error(body.error || `Error ${res.status}`);
+  catch { throw new Error(t('stopped')); }
+  const body = await res.json().catch(() => ({error: t('went_wrong', {status: String(res.status)})}));
+  if (!res.ok) throw new Error(body.error || t('error', {status: String(res.status)}));
   return body;
 }
 
@@ -60,7 +80,7 @@ const place = () => manual || ship;
 const region = () => $('region').value === 'here' ? (place()?.region || 0) : +$('region').value;
 const DEFAULT_RADIUS = 1000, MIN_RADIUS = 50, MAX_RADIUS = 100000;
 const radius = () => Math.min(Math.max(+$('radius').value || DEFAULT_RADIUS, 1), MAX_RADIUS);
-const radiusText = () => radius().toLocaleString('en-GB') + ' ly';
+const radiusText = () => `${num(radius())} ${t('ly')}`;
 // The slider is logarithmic, so short distances are as easy to pick as long ones
 const fromSlider = t => +(MIN_RADIUS * (MAX_RADIUS / MIN_RADIUS) ** (t / 100)).toPrecision(2);
 const toSlider = r => 100 * Math.log(Math.max(r, MIN_RADIUS) / MIN_RADIUS) / Math.log(MAX_RADIUS / MIN_RADIUS);
@@ -94,15 +114,15 @@ function showProgress(p) {
   $('progress').hidden = !p.pending && !p.failed;
   $('bar').style.width = 100 * p.ready / (p.total || 1) + '%';
   $('progress-text').textContent = p.pending
-    ? `Fetching reported locations from Canonn: ${p.ready} of ${p.total}` + (p.ready < p.total ? '. The list fills in as they arrive.' : ' ready, updating the rest.')
-    : `${p.failed} items couldn't be downloaded (${p.error}). Press “Update locations” to retry.`;
+    ? t(p.ready < p.total ? 'fetching' : 'updating', {ready: p.ready, n: p.total})
+    : t('fetch_failed', {n: p.failed, error: p.error});
 }
 
 function fillGenus() {
   const chosen = $('genus').value;
   const names = [...data.genera];
   if (chosen && !names.includes(chosen)) names.push(chosen);
-  $('genus').replaceChildren(new Option('All', ''), ...names.map(n => new Option(n, n)));
+  $('genus').replaceChildren(new Option(t('all'), ''), ...names.sort((a, b) => byText(shown(a), shown(b))).map(n => new Option(shown(n), n)));
   $('genus').value = chosen;
 }
 
@@ -110,12 +130,12 @@ function toast(text, ms = 1500) {
   $('toast').textContent = text; $('toast').classList.add('on'); setTimeout(() => $('toast').classList.remove('on'), ms);
 }
 function copy(system) {
-  navigator.clipboard.writeText(system).then(() => toast(`Copied ${system}`), () => showError(new Error('The browser blocked copying.')));
+  navigator.clipboard.writeText(system).then(() => toast(t('copied', {system})), () => showError(new Error(t('copy_blocked'))));
 }
 
 function systemLinks(p) {
   const link = (text, picture, cls, href) => el('a', {className: 'pill ' + cls, href, target: '_blank', rel: 'noopener',
-    title: `Open ${p.system} on ${text}`}, icon(picture), text);
+    title: t('open_on', {system: p.system, site: text})}, icon(picture), text);
   return [
     copyButton(p.system),
     link('Canonn', 'leaf', 'canonn', 'https://canonn-science.github.io/canonn-signals/?system=' + encodeURIComponent(p.system)),
@@ -134,7 +154,7 @@ function icon(name) {
   span.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true">${ICONS[name]}</svg>`;
   return span;
 }
-const copyButton = system => el('button', {type: 'button', className: 'pill', title: `Copy ${system}`, ariaLabel: `Copy ${system}`, onclick: () => copy(system)}, icon('copy'), 'Copy');
+const copyButton = system => el('button', {type: 'button', className: 'pill', title: t('copy_system', {system}), ariaLabel: t('copy_system', {system}), onclick: () => copy(system)}, icon('copy'), t('copy'));
 
 // --- Bodies: looked up for the first rows only; the rest have a button ---
 const AUTO_ROWS = 20;
@@ -188,13 +208,13 @@ function bodyStatus(id64, items) {
     keys.forEach(k => { if (bodies.get(k) === null) bodies.delete(k); asked.add(k); });
     cell.redraw();
     lookUpBodies();
-  }}, icon('search'), failed ? 'Try again' : items.length > 1 ? 'Find bodies' : 'Find body');
-  return failed ? [el('span', {className: 'quiet', textContent: 'Couldn’t check '}), button] : [button];
+  }}, icon('search'), t(failed ? 'try_again' : items.length > 1 ? 'find_bodies' : 'find_body'));
+  return failed ? [el('span', {className: 'quiet', textContent: t('body_failed') + ' '}), button] : [button];
 }
 
 function bodyTag(b) {
-  const facts = [b.ls != null && `${Math.round(b.ls).toLocaleString('en-GB')} ls`, b.g != null && `${b.g.toFixed(2)} g`].filter(Boolean);
-  return el('span', {className: 'body', title: 'Body, distance from the arrival star, gravity'}, el('b', {textContent: b.body}), facts.length ? ' ' + facts.join(', ') : '');
+  const facts = [b.ls != null && `${num(Math.round(b.ls))} ${t('ls')}`, b.g != null && `${num(b.g, 2)} g`].filter(Boolean);
+  return el('span', {className: 'body', title: t('body_title')}, el('b', {textContent: b.body}), facts.length ? ' ' + facts.join(', ') : '');
 }
 
 const isQueued = (id64, items, auto) => auto || items.every(i => bodies.has(bodyKey(id64, i)) || asked.has(bodyKey(id64, i)));
@@ -203,8 +223,8 @@ const byArrival = (a, b) => (a.ls ?? Infinity) - (b.ls ?? Infinity);
 /** One item: every body it's on, nearest to the arrival star first. */
 function drawBodies(id64, item, auto) {
   const found = bodies.get(bodyKey(id64, item));
-  if (!found) return found === undefined && isQueued(id64, [item], auto) ? [el('span', {className: 'quiet', textContent: 'Looking up…'})] : bodyStatus(id64, [item]);
-  if (!found.length) return [el('span', {className: 'quiet', textContent: 'Not recorded'})];
+  if (!found) return found === undefined && isQueued(id64, [item], auto) ? [el('span', {className: 'quiet', textContent: t('looking_up')})] : bodyStatus(id64, [item]);
+  if (!found.length) return [el('span', {className: 'quiet', textContent: t('not_recorded')})];
   return [...found].sort(byArrival).map(bodyTag);
 }
 
@@ -213,7 +233,7 @@ function drawGroups(id64, items, nameTag, auto) {
   const list = names => names.flatMap((n, k) => [k ? ', ' : '', nameTag(n)]);
   const known = items.map(i => bodies.get(bodyKey(id64, i)));
   if (known.some(b => !b)) return [el('div', {}, ...list(items)), el('div', {className: 'find-row'},
-    ...(!known.includes(null) && isQueued(id64, items, auto) ? [el('span', {className: 'quiet', textContent: 'Looking up bodies…'})] : bodyStatus(id64, items)))];
+    ...(!known.includes(null) && isQueued(id64, items, auto) ? [el('span', {className: 'quiet', textContent: t('looking_up_bodies')})] : bodyStatus(id64, items)))];
   const places = new Map();
   for (const i of items) for (const b of bodies.get(bodyKey(id64, i))) {
     if (!places.has(b.body)) places.set(b.body, {...b, items: []});
@@ -229,18 +249,18 @@ function drawGroups(id64, items, nameTag, auto) {
   }
   const out = rows.sort(byArrival).map(p => el('div', {className: 'group'}, bodyTag(p), el('span', {}, ...p.items.flatMap((i, k) => {
     const others = bodies.get(bodyKey(id64, i)).map(b => b.body).filter(b => b !== p.body);
-    return [k ? ', ' : '', nameTag(i), others.length ? el('span', {className: 'quiet', textContent: ` (also on ${others.join(', ')})`}) : ''];
+    return [k ? ', ' : '', nameTag(i), others.length ? el('span', {className: 'quiet', textContent: ' ' + t('also_on', {bodies: others.join(', ')})}) : ''];
   }))));
-  if (left.size) out.push(el('div', {className: 'group'}, el('span', {className: 'body quiet', textContent: 'Body not recorded'}), el('span', {}, ...list([...left]))));
+  if (left.size) out.push(el('div', {className: 'group'}, el('span', {className: 'body quiet', textContent: t('body_not_recorded')}), el('span', {}, ...list([...left]))));
   return out;
 }
 
-const distanceCell = d => el('td', {className: 'num' + (d < 0.01 ? ' here' : ''), textContent: d < 0.01 ? 'You are here' : ly(d)});
+const distanceCell = d => el('td', {className: 'num' + (d < 0.01 ? ' here' : ''), textContent: d < 0.01 ? t('here') : ly(d)});
 
 const COLUMNS = {
-  items: [['name', 'Missing item'], ['system', 'Nearest reported system'], ['distance', 'Distance (ly)', 'num'], [null, 'Body'], ['reward', 'Value (cr)', 'num'], [null, '']],
-  stops: [['system', 'System'], ['distance', 'Distance (ly)', 'num'], ['count', 'Missing items', 'num'], [null, 'What’s there'], [null, '']],
-  route: [[null, 'Done'], [null, 'Stop'], [null, 'Leg (ly)', 'num'], [null, 'Jumps', 'num'], [null, 'Missing items to scan'], [null, '']],
+  items: [['name', t('col_item')], ['system', t('col_nearest')], ['distance', t('col_distance'), 'num'], [null, t('col_body')], ['reward', t('col_value'), 'num'], [null, '']],
+  stops: [['system', t('col_system')], ['distance', t('col_distance'), 'num'], ['count', t('col_count'), 'num'], [null, t('col_there')], [null, '']],
+  route: [[null, t('col_done')], [null, t('col_stop')], [null, t('col_leg'), 'num'], [null, t('col_jumps'), 'num'], [null, t('col_scan')], [null, '']],
 };
 
 const toTop = () => { $('scroller').scrollTop = 0; };
@@ -251,11 +271,12 @@ function visible() {
   const hit = (text, w) => w.every(x => text.toLowerCase().includes(x));
   const genusWords = genus ? [genus.toLowerCase()] : [];
   let rows = view === 'items'
-    ? data.rows.filter(r => (!genus || r.genus === genus) && r.distance <= max && hit(`${r.name} ${r.system}`, words))
+    ? data.rows.filter(r => (!genus || r.genus === genus) && r.distance <= max && hit(`${r.name} ${shown(r.name)} ${r.system}`, words))
     : data.stops.map(s => ({...s, count: s.items.length}))
-        .filter(s => s.distance <= max && s.items.some(i => hit(`${i} ${s.system}`, [...words, ...genusWords])));
+        .filter(s => s.distance <= max && s.items.some(i => hit(`${i} ${shown(i)} ${s.system}`, [...words, ...genusWords])));
   const [key, dir] = sort[view];
-  return rows.sort((a, b) => dir * (typeof a[key] === 'string' ? a[key].localeCompare(b[key]) : a[key] - b[key]) || a.distance - b.distance);
+  const text = key === 'name' ? r => shown(r.name) : r => r[key];
+  return rows.sort((a, b) => dir * (typeof a[key] === 'string' ? byText(text(a), text(b)) : a[key] - b[key]) || a.distance - b.distance);
 }
 
 function render() {
@@ -281,15 +302,15 @@ function render() {
     const auto = n < AUTO_ROWS;
     if (view === 'items') {
       body.push(el('tr', {},
-        el('td', {}, el('button', {className: 'link', textContent: r.name, title: 'Show other nearby locations', ariaExpanded: String(open === r.id), onclick: () => toggle(r.id)})),
+        el('td', {}, el('button', {className: 'link', textContent: shown(r.name), title: t('other_places'), ariaExpanded: String(open === r.id), onclick: () => toggle(r.id)})),
         el('td', {textContent: r.system}), distanceCell(r.distance),
         bodyCell(el('td', {className: 'bodies'}), r.id64, r.system, [r.name], () => drawBodies(r.id64, r.name, auto), auto),
-        el('td', {className: 'num', textContent: r.reward ? r.reward.toLocaleString('en-GB') : '–'}),
+        el('td', {className: 'num', textContent: r.reward ? num(r.reward) : '–'}),
         el('td', {className: 'links'}, ...systemLinks(r))));
-      if (open === r.id) body.push(el('tr', {className: 'more'}, el('td', {colSpan: 6, id: 'more', textContent: 'Loading…'})));
+      if (open === r.id) body.push(el('tr', {className: 'more'}, el('td', {colSpan: 6, id: 'more', textContent: t('loading')})));
     } else {
       body.push(el('tr', {}, el('td', {textContent: r.system}), distanceCell(r.distance),
-        el('td', {className: 'num', textContent: r.count}), bodyCell(el('td', {className: 'names bodies'}), r.id64, r.system, r.items, () => drawGroups(r.id64, r.items, n => el('span', {textContent: n}), auto), auto),
+        el('td', {className: 'num', textContent: num(r.count)}), bodyCell(el('td', {className: 'names bodies'}), r.id64, r.system, r.items, () => drawGroups(r.id64, r.items, n => el('span', {textContent: shown(n)}), auto), auto),
         el('td', {className: 'links'}, ...systemLinks(r))));
     }
   }
@@ -298,26 +319,26 @@ function render() {
 
   if (view === 'items') {
     $('summary').textContent = data.rows.length
-      ? `${rows.length} of ${data.rows.length} missing items reported within ${radiusText()}. Click an item for other places to find it.`
-      : !data.progress || data.progress.pending ? 'Looking for items in range…'
-      : `Nothing you're missing is listed within ${radiusText()}. Try a bigger distance.`;
-    if (data.total) $('tally').textContent = `CMDR ${ship.commander} · ${data.found} of ${data.total} biologicals scanned` + (region() ? ` in ${regionName()}` : '');
+      ? t('items_shown', {shown: rows.length, n: data.rows.length, radius: radiusText()})
+      : !data.progress || data.progress.pending ? t('items_looking')
+      : t('items_none', {radius: radiusText()});
+    if (data.total) $('tally').textContent = t(region() ? 'tally_region' : 'tally', {name: ship.commander, found: data.found, total: data.total, region: regionName()});
   } else {
     $('summary').textContent = rows.length
-      ? `${rows.length}${data.stops.length === 200 ? '+' : ''} systems within ${radiusText()} have two or more items you're missing.`
-      : `No system within ${radiusText()} has two or more items you're missing. Try a bigger distance.`;
+      ? t('stops_shown', {n: rows.length, count: num(rows.length) + (data.stops.length === 200 ? '+' : ''), radius: radiusText()})
+      : t('stops_none', {radius: radiusText()});
   }
   const mine = view === 'items' ? data.marked || [] : [];
   $('marked').hidden = !mine.length;
-  $('marked').firstChild.textContent = `${mine.length} item${mine.length === 1 ? '' : 's'} you marked as scanned`;
-  $('marked').lastChild.replaceChildren(...mine.flatMap(m => [m.name + ' ', el('button', {type: 'button', className: 'pill', textContent: 'Unmark', onclick: () => mark(m, false)}), ' ']));
+  $('marked').firstChild.textContent = t('marked', {n: mine.length});
+  $('marked').lastChild.replaceChildren(...mine.flatMap(m => [shown(m.name) + ' ', el('button', {type: 'button', className: 'pill', textContent: t('unmark'), onclick: () => mark(m, false)}), ' ']));
   const none = view === 'items' ? data.elsewhere || [] : [];
   $('elsewhere').hidden = !none.length;
-  $('elsewhere').firstChild.textContent = `${none.length} missing items have no reported location within this distance` + (region() ? ' in this region' : '');
-  $('elsewhere').lastChild.textContent = none.join(', ');
+  $('elsewhere').firstChild.textContent = t(region() ? 'elsewhere_region' : 'elsewhere', {n: none.length});
+  $('elsewhere').lastChild.textContent = none.map(shown).sort(byText).join(', ');
 }
 
-const regionName = () => $('region').querySelector(`optgroup option[value="${region()}"]`)?.textContent || 'this region';
+const regionName = () => $('region').querySelector(`optgroup option[value="${region()}"]`)?.textContent || '';
 
 // --- Route ---
 const itemsLeft = s => s.items.filter(i => !scanned.has(i.id)).length;
@@ -325,7 +346,7 @@ const itemsLeft = s => s.items.filter(i => !scanned.has(i.id)).length;
 const isDone = s => s.ticked ?? (itemsLeft(s) === 0 || !!(s.arrived && ship?.system !== s.system));
 const keepRoute = () => save(keepFor(cmdr), JSON.stringify(route));
 const apart = (a, b) => Math.hypot(...a.map((v, k) => v - b[k]));
-const jumps = d => !ship?.jump_range ? '–' : d < 0.01 ? '0' : '≥ ' + Math.ceil(d / ship.jump_range);
+const jumps = d => !ship?.jump_range ? '–' : d < 0.01 ? '0' : '≥ ' + num(Math.ceil(d / ship.jump_range));
 
 let cmdr = null;   // whose route is loaded
 const keepFor = id => `route:${id}`;
@@ -348,42 +369,42 @@ function noteArrival() {
 function routeItems(s, auto) {
   const got = new Set(s.items.filter(i => scanned.has(i.id)).map(i => i.name)), names = s.items.map(i => i.name);
   return bodyCell(el('td', {className: 'names bodies'}), s.id64, s.system, names,
-    () => drawGroups(s.id64, names, n => el('span', {textContent: n, className: got.has(n) ? 'got' : ''}), auto), auto);
+    () => drawGroups(s.id64, names, n => el('span', {textContent: shown(n), className: got.has(n) ? 'got' : ''}), auto), auto);
 }
 
 function renderRoute() {
   $('elsewhere').hidden = $('marked').hidden = true;
   $('table').hidden = !route;
-  if (!route) { $('summary').textContent = 'Choose a destination and how far you’re willing to stray from a straight line. A bigger allowance picks up more items.'; return; }
+  if (!route) { $('summary').textContent = t('route_start'); return; }
 
   const next = route.stops.find(s => !isDone(s));
   const soon = new Set(route.stops.filter(s => !isDone(s)).slice(0, AUTO_ROWS));
   const body = route.stops.map((s, n) => el('tr', {className: isDone(s) ? 'done' : s === next ? 'next' : ''},
-    el('td', {}, el('input', {type: 'checkbox', checked: isDone(s), ariaLabel: `${s.system} done`, onchange: e => { s.ticked = e.target.checked; keepRoute(); render(); }})),
+    el('td', {}, el('input', {type: 'checkbox', checked: isDone(s), ariaLabel: t('stop_done', {system: s.system}), onchange: e => { s.ticked = e.target.checked; keepRoute(); render(); }})),
     el('td', {textContent: `${n + 1}. ${s.system}`, className: ship?.system === s.system ? 'here' : ''}),
     el('td', {className: 'num', textContent: ly(s.leg)}), el('td', {className: 'num', textContent: jumps(s.leg)}),
     routeItems(s, soon.has(s)),
     el('td', {className: 'links'}, ...systemLinks(s))));
-  body.push(el('tr', {className: next ? '' : 'next'}, el('td'), el('td', {textContent: `${route.dest.system} (destination)`}),
+  body.push(el('tr', {className: next ? '' : 'next'}, el('td'), el('td', {textContent: t('stop_destination', {system: route.dest.system})}),
     el('td', {className: 'num', textContent: ly(route.last_leg)}), el('td', {className: 'num', textContent: jumps(route.last_leg)}), el('td'),
     el('td', {className: 'links'}, ...systemLinks(route.dest))));
   $('table').tBodies[0].replaceChildren(...body);
 
   const items = route.stops.reduce((n, s) => n + s.items.length, 0), left = route.stops.reduce((n, s) => n + itemsLeft(s), 0);
-  const extra = 100 * (route.length / route.direct - 1);
+  const extra = (route.length / route.direct - 1).toLocaleString(start.code, {style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1});
   const target = next || route.dest;
   $('summary').replaceChildren(
-    `${route.from} to ${route.dest.system}${route.genus ? `, ${route.genus} only` : ''}: ${ly(route.length)} ly, ${extra.toFixed(1)}% longer than the direct ${ly(route.direct)} ly. ` +
-    `${route.stops.length} stop${route.stops.length === 1 ? '' : 's'} for ${items} missing item${items === 1 ? '' : 's'}${left < items ? `, ${items - left} scanned so far` : ''}.`,
+    t(route.genus ? 'route_length_type' : 'route_length', {from: route.from, to: route.dest.system, type: shown(route.genus || ''), length: lightYears(route.length), extra, direct: lightYears(route.direct)}) + ' ' +
+    t(left < items ? 'route_counts_scanned' : 'route_counts', {stops: t('route_stops', {n: route.stops.length}), items: t('route_items', {n: items}), done: items - left}),
     el('br'),
-    route.stops.length ? `Next: ${target.system}${ship?.pos ? `, ${ly(apart(ship.pos, target.pos))} ly from your ship` : ''}  ` : 'Nothing you’re missing fits within that allowance. Try a higher percentage.  ',
+    (!route.stops.length ? t('route_nothing') : ship?.pos ? t('route_next_distance', {system: target.system, distance: lightYears(apart(ship.pos, target.pos))}) : t('route_next', {system: target.system})) + '  ',
     ...(route.stops.length ? [copyButton(target.system)] : []));
 }
 
 async function plot() {
-  if (!place()?.pos) return showError(new Error('Your position isn’t known yet.'));
+  if (!place()?.pos) return showError(new Error(t('position_unknown')));
   const from = place().system, genus = $('genus').value;
-  $('plot').disabled = true; $('plot').textContent = 'Plotting…';
+  $('plot').disabled = true; $('plot').textContent = t('plotting');
   try {
     const query = params({dest: $('dest').value, percent: $('percent').value, max_stops: $('max-stops').value, genus});
     let r;
@@ -396,7 +417,7 @@ async function plot() {
     showError(); noteArrival(); keepRoute(); await load();
     if (progress.failed && view === 'route') showProgress(progress);
   } catch (e) { showError(e); }
-  $('plot').disabled = false; $('plot').textContent = 'Plot route';
+  $('plot').disabled = false; $('plot').textContent = t('plot');
 }
 
 $('route-form').onsubmit = e => { e.preventDefault(); for (const k of ['dest', 'percent', 'max-stops']) save(k, $(k).value); plot(); };
@@ -413,8 +434,8 @@ async function showMore() {
   try {
     const {places} = await api(`/api/item/${id}?` + params());
     if (!cell.isConnected) return;
-    cell.replaceChildren(el('ol', {}, ...places.map(p => el('li', {}, `${p.system}, ${ly(p.distance)} ly  `, bodyCell(el('span', {className: 'bodies'}), p.id64, p.system, [name], () => drawBodies(p.id64, name, false), false), ' ', ...systemLinks(p)))),
-      el('button', {type: 'button', textContent: 'Mark as scanned', title: 'For items you scanned that Codex Finder doesn’t know about', onclick: () => mark({id, name}, true)}));
+    cell.replaceChildren(el('ol', {}, ...places.map(p => el('li', {}, `${p.system}, ${lightYears(p.distance)}  `, bodyCell(el('span', {className: 'bodies'}), p.id64, p.system, [name], () => drawBodies(p.id64, name, false), false), ' ', ...systemLinks(p)))),
+      el('button', {type: 'button', textContent: t('mark'), title: t('mark_title'), onclick: () => mark({id, name}, true)}));
   } catch (e) { cell.textContent = e.message; }
 }
 
@@ -425,15 +446,15 @@ function showPlace() {
 
 // --- The map of where items have been reported ---
 function mapAge(made) {
-  if (!made) return 'Map not downloaded yet';
+  if (!made) return t('map_none');
   const midnight = t => new Date(t).setHours(0, 0, 0, 0);
   const days = Math.max(Math.round((midnight(Date.now()) - midnight(made * 1000)) / 864e5), 0);
-  return 'Map refreshed ' + (days === 0 ? 'today' : days === 1 ? '1 day ago' : `${days} days ago`);
+  return days ? t('map_days', {n: days}) : t('map_today');
 }
 function showMap(m) {
   $('map-refresh').disabled = m.running;
-  $('map-age').textContent = m.running ? `Refreshing map: ${m.done} of ${m.total || '…'}` : (m.error ? 'Refresh failed. ' : '') + mapAge(m.made);
-  $('map-age').title = m.error || (m.made ? new Date(m.made * 1000).toLocaleString('en-GB') : '');
+  $('map-age').textContent = m.running ? t('map_running', {done: m.done, total: m.total || '…'}) : (m.error ? t('map_failed') + ' ' : '') + mapAge(m.made);
+  $('map-age').title = m.error || (m.made ? new Date(m.made * 1000).toLocaleString(start.code) : '');
 }
 $('map-refresh').onclick = async () => {
   try { showMap(await api('/api/map/refresh', {method: 'POST'})); poll(); } catch (e) { showError(e); }
@@ -444,7 +465,7 @@ let askedForFolder = false;
 function showCommanders(s) {
   $('commander-label').hidden = s.commanders.length < 2;
   if (document.activeElement === $('commander')) return;  // don't change the list while it's in use
-  $('commander').replaceChildren(new Option('Follow active commander', ''), ...s.commanders.map(c => new Option(c.name, c.id)));
+  $('commander').replaceChildren(new Option(t('follow'), ''), ...s.commanders.map(c => new Option(c.name, c.id)));
   $('commander').value = s.following ? '' : s.id;
 }
 const post = (path, body) => api(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
@@ -453,13 +474,13 @@ $('commander').onchange = async () => {
 };
 
 function showSettings(s) {
-  const from = {automatic: 'found automatically', environment: 'set by ED_JOURNAL_DIR', added: 'added by you'};
   $('journal-list').replaceChildren(...s.journals.map(j => el('li', {}, el('span', {}, j.path + ' ', el('span', {className: 'quiet',
-    textContent: `(${from[j.source]}, ${j.files.toLocaleString('en-GB')} journals)`})),
-    j.source === 'added' ? el('button', {type: 'button', textContent: 'Remove', onclick: () => changeSettings({remove_journals: j.path})}) : '')));
-  if (!s.journals.length) $('journal-list').append(el('li', {textContent: 'No journals found yet.'}));
-  $('srvsurvey-found').textContent = s.srvsurvey ? `Using ${s.srvsurvey}` : 'Not found';
+    textContent: `(${t('journals_' + j.source, {n: j.files})})`})),
+    j.source === 'added' ? el('button', {type: 'button', textContent: t('remove'), onclick: () => changeSettings({remove_journals: j.path})}) : '')));
+  if (!s.journals.length) $('journal-list').append(el('li', {textContent: t('no_journals')}));
+  $('srvsurvey-found').textContent = s.srvsurvey ? t('srvsurvey_using', {folder: s.srvsurvey}) : t('srvsurvey_none');
   $('set-srvsurvey').querySelector('input').value = s.srvsurvey_chosen;
+  $('language').value = s.language;
   $('check-updates').checked = s.check_updates === 'on';
   $('data-folder').textContent = s.data;
 }
@@ -475,6 +496,12 @@ async function openSettings() {
 $('open-settings').onclick = openSettings;
 document.querySelectorAll('.open-logs').forEach(b => b.onclick = () => post('/api/logs', {}).catch(showError));
 $('check-updates').onchange = e => changeSettings({check_updates: e.target.checked ? 'on' : 'off'});
+$('language').onchange = async e => {
+  if (!await changeSettings({language: e.target.value})) return;
+  clearTimeout(sendTimer);
+  await sendChoices();
+  location.reload();
+};
 $('open-about').onclick = () => $('about').showModal();
 $('close-about').onclick = () => $('about').close();
 $('close-settings').onclick = () => $('settings').close();
@@ -492,7 +519,7 @@ document.querySelectorAll('.browse').forEach(b => b.onclick = async () => {
 });
 
 async function mark(item, on) {
-  try { await post('/api/mark', {id: item.id, region: region(), on}); if (on) { open = null; toast(`${item.name} counted as scanned`); } poll(); load(); }
+  try { await post('/api/mark', {id: item.id, region: region(), on}); if (on) { open = null; toast(t('mark_done', {item: shown(item.name)})); } poll(); load(); }
   catch (e) { showError(e); }
 }
 
@@ -503,7 +530,7 @@ async function poll() {
     const s = await api('/api/state');
     showMap(s.map);
     $('update').hidden = !s.update;
-    if (s.update) { $('update').href = s.update.url; $('update').textContent = `Version ${s.update.version} is available`; }
+    if (s.update) { $('update').href = s.update.url; $('update').textContent = t('new_version', {version: s.update.version}); }
     if (!s.commander) {
       ship = null; lastShip = '';
       if (!askedForFolder) { askedForFolder = true; openSettings(); }
@@ -515,7 +542,7 @@ async function poll() {
     if (s.map.running) wait = 1000;
     noteArrival();
     const now = JSON.stringify([s.id, manual ? 0 : s.system, s.found, s.map.made]);
-    if (now !== lastShip) { lastShip = now; showPlace(); if (place()?.pos) load(); else showError(new Error('Your current system isn’t in the recent journals. Type a system name.'), 'load'); }
+    if (now !== lastShip) { lastShip = now; showPlace(); if (place()?.pos) load(); else showError(new Error(t('error_system')), 'load'); }
   } catch (e) { showError(e, 'load'); lastShip = ''; }
   clearTimeout(pollTimer);
   pollTimer = setTimeout(poll, wait);
@@ -540,7 +567,7 @@ $('radius').oninput = () => { $('radius-slider').value = toSlider(radius()); rad
 // Dragging only filters what's already here; anything more is fetched once you let go
 $('radius-slider').oninput = () => { $('radius').value = fromSlider(+$('radius-slider').value); render(); };
 $('radius-slider').onchange = () => radiusChanged(0);
-$('refresh').onclick = async () => { try { await api('/api/refresh?' + params(), {method: 'POST'}); bodies.clear(); asked.clear(); load(); if (view === 'route') toast('Press Plot route to use the latest locations', 4000); } catch (e) { showError(e); } };
+$('refresh').onclick = async () => { try { await api('/api/refresh?' + params(), {method: 'POST'}); bodies.clear(); asked.clear(); load(); if (view === 'route') toast(t('replot'), 4000); } catch (e) { showError(e); } };
 
 $('region').value = saved('region', '0');
 $('radius').value = saved('radius', '') || DEFAULT_RADIUS;

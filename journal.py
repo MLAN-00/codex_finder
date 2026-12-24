@@ -35,6 +35,17 @@ def _sort_key(path):
     return digits if "-" in parts[1] else "20" + digits, parts[2]
 
 
+def newest_file(folders):
+    """The latest journal in any of these folders, or None."""
+    latest = []
+    for d in folders:
+        try:
+            latest.append(max(d.glob(config.JOURNALS), key=_sort_key))
+        except (OSError, IndexError, ValueError):
+            continue  # unreadable, or none there
+    return max(latest, key=_sort_key, default=None)
+
+
 def _empty_commander():
     # Scans are {region: {item: when}}. Items are codex entry numbers, or the variant's name in the game.
     return {"name": "", "session": "", "reset": "", "place": None, "jump_range": None, "scans": {}}

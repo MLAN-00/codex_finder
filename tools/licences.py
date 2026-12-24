@@ -25,4 +25,5 @@ def gather(folder):
     shutil.copy(Path(sys.base_prefix) / "LICENSE.txt", folder / "python.txt")
     shutil.copy(ROOT / "installer" / "webview2-licence.txt", folder / "webview2.txt")
     shutil.copy(ROOT / "data" / "region_map_LICENSE.txt", folder / "region-map.txt")
+    shutil.copy(ROOT / "data" / "region_names_LICENSE.txt", folder / "region-names.txt")
     return folder

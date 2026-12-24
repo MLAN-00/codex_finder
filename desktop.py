@@ -15,6 +15,7 @@ from ctypes import wintypes
 from pathlib import Path
 
 import config
+from language import t
 
 TITLE = "Codex Finder"
 ICON = Path(__file__).parent / "assets" / "logo.ico"
@@ -112,13 +113,11 @@ def main():
     config.start_logging()
     if not claim():
         if not bring_other_forward():
-            message("Codex Finder is already running, but its window didn't answer. "
-                    "Wait a moment and try again, or end it in Task Manager.")
+            message(t("app_running"))
         return
     if not has_webview2():
         yes = 6
-        if message("Codex Finder needs Microsoft's free WebView2 Runtime, which isn't on this PC.\n\n"
-                   "Open Microsoft's download page?", 4) == yes:
+        if message(t("app_webview"), 4) == yes:
             webbrowser.open(WEBVIEW2_PAGE)
         return
 
@@ -174,6 +173,6 @@ if __name__ == "__main__":
     except Exception:
         code = 1
         log.exception("Codex Finder couldn't start")
-        message(f"Codex Finder couldn't start. The details are in\n{config.LOG_DIR}")
+        message(t("app_failed", folder=config.LOG_DIR))
     logging.shutdown()
     os._exit(code)  # don't wait for downloads that are still under way

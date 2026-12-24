@@ -81,8 +81,8 @@ def write_json(path, data):
 
 def settings():
     """journal_dirs: extra folders to read. srvsurvey_dir: "" to find it. commander: "" to follow the active one.
-    check_updates: "on" or "off"."""
-    defaults = {"journal_dirs": [], "srvsurvey_dir": "", "commander": "", "check_updates": "on"}
+    check_updates: "on" or "off". language: "" to use the game's."""
+    defaults = {"journal_dirs": [], "srvsurvey_dir": "", "commander": "", "check_updates": "on", "language": ""}
     saved = read_json(DATA_DIR / "settings.json", {})
     return {k: saved[k] if isinstance(saved.get(k), type(v)) else v for k, v in defaults.items()}
 

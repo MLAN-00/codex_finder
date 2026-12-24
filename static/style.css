@@ -17,7 +17,7 @@ dialog label + p { margin-top:14px } #close-settings { margin-top:18px } #settin
 form,label { display:flex; gap:8px; align-items:center }
 input,select,button { font:inherit; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px 10px }
 select { max-width:270px }
-#system { width:210px } #search { width:150px } #radius { width:96px }
+#system { width:210px } #search { width:195px } #radius { width:96px }
 button { cursor:pointer } button:hover { border-color:var(--accent) }
 :focus-visible { outline:2px solid var(--accent); outline-offset:1px }
 #controls { display:flex; flex-wrap:wrap; gap:12px 18px; align-items:center; margin:22px 0 14px }
@@ -27,7 +27,7 @@ button { cursor:pointer } button:hover { border-color:var(--accent) }
 .tabs [aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:#1b1208; font-weight:600 }
 [hidden] { display:none !important }
 #route-form { flex-wrap:wrap; gap:12px 18px; padding:14px; margin-bottom:14px; background:var(--panel); border:1px solid var(--line); border-radius:6px }
-#route-form input,#route-form button { background:var(--bg) } #dest { width:220px } #percent,#max-stops { width:92px }
+#route-form input,#route-form button { background:var(--bg) } #dest { width:220px } #percent { width:92px } #max-stops { width:125px }
 #percent-slider,#radius-slider { width:150px; padding:0; accent-color:var(--accent) }
 #route-form #plot { background:var(--accent); border-color:var(--accent); color:#1b1208; font-weight:600 } #plot:disabled { opacity:.6; cursor:wait }
 input[type=checkbox] { width:17px; height:17px; accent-color:var(--good); margin:3px 0 0 }

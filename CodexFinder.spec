@@ -19,7 +19,7 @@ version = v.VSVersionInfo(
 
 a = Analysis(
     ["desktop.py"],
-    datas=[(folder, folder) for folder in ("templates", "static", "data", "assets")] + [
+    datas=[(folder, folder) for folder in ("templates", "static", "data", "assets", "locales")] + [
         ("LICENSE", "."), (str(licences.gather(SPECPATH + "/build/licences")), "licences")],
     excludes=["tkinter"],  # only used when running app.py in a browser
 )

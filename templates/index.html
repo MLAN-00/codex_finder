@@ -1,7 +1,7 @@
-{% macro coffee() %}{% if about.KOFI %}<a class="pill coffee" href="https://ko-fi.com/{{ about.KOFI }}" target="_blank" rel="noopener" title="Opens Ko-fi in your browser">Buy me a coffee</a>{% endif %}{% endmacro -%}
+{% macro coffee() %}{% if about.KOFI %}<a class="pill coffee" href="https://ko-fi.com/{{ about.KOFI }}" target="_blank" rel="noopener" title="{{ t('coffee_title') }}">{{ t('coffee') }}</a>{% endif %}{% endmacro -%}
 {% macro link(url, text) %}<a href="{{ url }}" target="_blank" rel="noopener">{{ text }}</a>{% endmacro -%}
 <!doctype html>
-<html lang="en-GB">
+<html lang="{{ start.code }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -15,16 +15,16 @@
     <img src="/logo.svg" alt="" width="52" height="52">
     <div>
       <div class="title"><h1>Codex Finder</h1>{{ coffee() }}</div>
-      <p id="tally">Reading your progress…</p>
+      <p id="tally">{{ t('reading') }}</p>
     </div>
   </div>
-  <label id="commander-label" hidden>Commander <select id="commander"></select></label>
+  <label id="commander-label" hidden>{{ t('commander') }} <select id="commander"></select></label>
   <form id="where">
-    <label for="system">Measuring from</label>
+    <label for="system">{{ t('measuring_from') }}</label>
     <input id="system" autocomplete="off" spellcheck="false">
-    <button>Go</button>
-    <button type="button" id="follow" hidden>Back to my ship</button>
-    <button type="button" id="open-settings">Settings</button>
+    <button>{{ t('go') }}</button>
+    <button type="button" id="follow" hidden>{{ t('back_to_ship') }}</button>
+    <button type="button" id="open-settings">{{ t('settings') }}</button>
   </form>
 </header>
 
@@ -32,37 +32,37 @@
 <p id="error" role="alert" hidden></p>
 
 <section id="controls">
-  <div class="tabs" role="group" aria-label="View">
-    <button data-view="items" aria-pressed="true">Nearest items</button>
-    <button data-view="stops" aria-pressed="false">Best stops</button>
-    <button data-view="route" aria-pressed="false">Route</button>
+  <div class="tabs" role="group" aria-label="{{ t('view') }}">
+    <button data-view="items" aria-pressed="true">{{ t('tab_items') }}</button>
+    <button data-view="stops" aria-pressed="false">{{ t('tab_stops') }}</button>
+    <button data-view="route" aria-pressed="false">{{ t('tab_route') }}</button>
   </div>
-  <label>Count as missing
+  <label>{{ t('scope') }}
     <select id="region">
-      <option value="0">Never scanned anywhere</option>
-      <option value="here">Not scanned in my current region</option>
-      <optgroup label="Not scanned in…">
+      <option value="0">{{ t('scope_never') }}</option>
+      <option value="here">{{ t('scope_here') }}</option>
+      <optgroup label="{{ t('scope_region') }}">
         {% for r in regions %}<option value="{{ r.id }}">{{ r.name }}</option>{% endfor %}
       </optgroup>
     </select>
   </label>
-  <label>Type <select id="genus"><option value="">All</option></select></label>
-  <label class="lists">Search <input id="search" type="search" placeholder="Umbrux, teal…"></label>
-  <label class="lists" title="Only locations this close are listed and downloaded">Within
-    <input id="radius-slider" type="range" min="0" max="100" step="1" aria-label="Search distance">
-    <input id="radius" type="number" min="1" max="100000" step="any"> ly</label>
-  <button id="refresh" title="Download the latest reported locations from Canonn">Update locations</button>
-  <span id="map"><button id="map-refresh" title="Check Canonn for items reported in new areas. This happens by itself once a day while Codex Finder is open.">Refresh map</button>
+  <label>{{ t('type') }} <select id="genus"><option value="">{{ t('all') }}</option></select></label>
+  <label class="lists">{{ t('search') }} <input id="search" type="search" placeholder="{{ t('search_hint') }}"></label>
+  <label class="lists" title="{{ t('within_title') }}">{{ t('within') }}
+    <input id="radius-slider" type="range" min="0" max="100" step="1" aria-label="{{ t('search_distance') }}">
+    <input id="radius" type="number" min="1" max="100000" step="any"> {{ t('ly') }}</label>
+  <button id="refresh" title="{{ t('update_locations_title') }}">{{ t('update_locations') }}</button>
+  <span id="map"><button id="map-refresh" title="{{ t('refresh_map_title') }}">{{ t('refresh_map') }}</button>
     <span id="map-age" role="status"></span></span>
 </section>
 
 <form id="route-form" hidden>
-  <label>Destination <input id="dest" required autocomplete="off" spellcheck="false" placeholder="Colonia"></label>
-  <label title="How much longer than a straight line the trip may be">Detour allowance
-    <input id="percent-slider" type="range" min="0" max="100" step="1" aria-label="Detour allowance">
+  <label>{{ t('destination') }} <input id="dest" required autocomplete="off" spellcheck="false" placeholder="Colonia"></label>
+  <label title="{{ t('detour_title') }}">{{ t('detour') }}
+    <input id="percent-slider" type="range" min="0" max="100" step="1" aria-label="{{ t('detour') }}">
     <input id="percent" type="number" min="0" max="200" step="any" required> %</label>
-  <label>Max stops <input id="max-stops" type="number" min="1" max="1000" placeholder="no limit"></label>
-  <button id="plot">Plot route</button>
+  <label>{{ t('max_stops') }} <input id="max-stops" type="number" min="1" max="1000" placeholder="{{ t('no_limit') }}"></label>
+  <button id="plot">{{ t('plot') }}</button>
 </form>
 
 <main>
@@ -73,50 +73,55 @@
     <details id="elsewhere" hidden><summary></summary><p></p></details>
   </div>
 </main>
-<footer>Locations are commander reports collected by Canonn Research. Something closer may exist that nobody has reported.
-  <span class="footer-links"><a class="pill coffee" id="update" target="_blank" rel="noopener" hidden></a> <button type="button" class="pill" id="open-about">About</button></span></footer>
+<footer>{{ t('footer') }}
+  <span class="footer-links"><a class="pill coffee" id="update" target="_blank" rel="noopener" hidden></a> <button type="button" class="pill" id="open-about">{{ t('about') }}</button></span></footer>
 <dialog id="about" aria-labelledby="about-title">
   <div class="brand">
     <img src="/logo.svg" alt="" width="72" height="72">
-    <div><h2 id="about-title">Codex Finder</h2><p class="quiet">Version {{ about.VERSION }}</p></div>
+    <div><h2 id="about-title">Codex Finder</h2><p class="quiet">{{ t('version', version=about.VERSION) }}</p></div>
   </div>
-  <p>Finds the nearest reported location of every Elite Dangerous biological you haven't scanned. Free and open source.</p>
+  <p>{{ t('about_intro') }}</p>
   <div class="brand maker">
     <img src="/langforge.png" alt="" width="64" height="64">
-    <div><p>Made by {{ about.DEVELOPER }}</p>
-      {% if about.KOFI %}<p class="buttons">{{ coffee() }} <span class="quiet">Entirely optional. Every feature is free.</span></p>{% endif %}</div>
+    <div><p>{{ t('made_by', name=about.DEVELOPER) }}</p>
+      {% if about.KOFI %}<p class="buttons">{{ coffee() }} <span class="quiet">{{ t('optional') }}</span></p>{% endif %}</div>
   </div>
-  <h3>Thanks to</h3>
+  <h3>{{ t('thanks') }}</h3>
   <ul>
-    <li><span>{{ link("https://canonn.science", "Canonn Research") }} and the commanders who send them reports: locations, bodies and the codex list</span></li>
-    <li><span>{{ link("https://spansh.co.uk", "Spansh") }}: system names and positions</span></li>
-    <li><span>{{ link("https://github.com/njthomson/SrvSurvey", "SrvSurvey") }} by CMDR Grinning2001: optional extra scan records</span></li>
-    <li><span>{{ link("https://github.com/klightspeed/EliteDangerousRegionMap", "Region map") }} by Ben Peddell: which region a system is in</span></li>
+    <li><span>{{ t('thanks_canonn', link=link("https://canonn.science", "Canonn Research")) }}</span></li>
+    <li><span>{{ t('thanks_spansh', link=link("https://spansh.co.uk", "Spansh")) }}</span></li>
+    <li><span>{{ t('thanks_srvsurvey', link=link("https://github.com/njthomson/SrvSurvey", "SrvSurvey")) }}</span></li>
+    <li><span>{{ t('thanks_map', link=link("https://github.com/klightspeed/EliteDangerousRegionMap", t('region_map'))) }}</span></li>
+    <li><span>{{ t('thanks_names', link=link("https://github.com/Elite-Dangerous-Almanac/Almanac-Core", "Elite Dangerous Almanac")) }}</span></li>
   </ul>
-  <h3>Unofficial</h3>
-  <p class="quiet">Codex Finder is an unofficial fan-made tool. It is not affiliated with or endorsed by Frontier Developments. Elite Dangerous is a trademark of Frontier Developments plc.</p>
-  <details><summary>Licence (MIT)</summary><pre>{{ licence }}</pre></details>
-  <p class="buttons"><button type="button" class="open-logs" title="Details of any problems, useful when reporting one">Open log folder</button>
-    <button type="button" id="close-about" autofocus>Close</button></p>
+  <h3>{{ t('unofficial') }}</h3>
+  <p class="quiet">{{ t('unofficial_text') }}</p>
+  <details><summary>{{ t('licence') }}</summary><pre>{{ licence }}</pre></details>
+  <p class="buttons"><button type="button" class="open-logs" title="{{ t('open_logs_title') }}">{{ t('open_logs') }}</button>
+    <button type="button" id="close-about" autofocus>{{ t('close') }}</button></p>
 </dialog>
 <dialog id="settings" aria-labelledby="settings-title">
-  <h2 id="settings-title">Settings</h2>
+  <h2 id="settings-title">{{ t('settings') }}</h2>
   <p id="settings-error" role="alert" hidden></p>
-  <h3>Game journals</h3>
-  <p class="quiet">Your position and scans are read from here. Add a folder if yours wasn't found, or to include another Windows user's commanders.</p>
+  <h3><label for="language">{{ t('language') }}{% if start.code != 'en-GB' %} (Language){% endif %}</label></h3>
+  <select id="language"><option value="">{{ t('language_auto') }}</option>
+    {% for code, name in languages.items() %}<option value="{{ code }}" lang="{{ code }}">{{ name }}</option>{% endfor %}
+  </select>
+  <h3>{{ t('journals') }}</h3>
+  <p class="quiet">{{ t('journals_help') }}</p>
   <ul id="journal-list"></ul>
-  <form id="add-journals"><input aria-label="Journal folder" placeholder="C:\Users\…\Elite Dangerous" spellcheck="false" required>
-    <button type="button" class="browse">Browse…</button><button>Add</button></form>
-  <h3>SrvSurvey (optional)</h3>
-  <p class="quiet">If you use SrvSurvey, scans it has recorded are counted too.</p>
+  <form id="add-journals"><input aria-label="{{ t('journal_folder') }}" placeholder="C:\Users\…\Elite Dangerous" spellcheck="false" required>
+    <button type="button" class="browse">{{ t('browse') }}</button><button>{{ t('add') }}</button></form>
+  <h3>{{ t('srvsurvey') }}</h3>
+  <p class="quiet">{{ t('srvsurvey_help') }}</p>
   <p id="srvsurvey-found"></p>
-  <form id="set-srvsurvey"><input aria-label="SrvSurvey folder" placeholder="Found automatically" spellcheck="false">
-    <button type="button" class="browse">Browse…</button><button>Save</button></form>
-  <h3>Updates</h3>
-  <label><input type="checkbox" id="check-updates"> Look for a new version on GitHub once a day</label>
-  <p class="quiet">Codex Finder's own files are in <span id="data-folder"></span></p>
-  <p><button type="button" class="open-logs" title="Details of any problems, useful when reporting one">Open log folder</button></p>
-  <button type="button" id="close-settings">Close</button>
+  <form id="set-srvsurvey"><input aria-label="{{ t('srvsurvey_folder') }}" placeholder="{{ t('srvsurvey_auto') }}" spellcheck="false">
+    <button type="button" class="browse">{{ t('browse') }}</button><button>{{ t('save') }}</button></form>
+  <h3>{{ t('updates') }}</h3>
+  <label><input type="checkbox" id="check-updates"> {{ t('check_updates') }}</label>
+  <p class="quiet">{{ t('data_folder', folder='<span id="data-folder"></span>'|safe) }}</p>
+  <p><button type="button" class="open-logs" title="{{ t('open_logs_title') }}">{{ t('open_logs') }}</button></p>
+  <button type="button" id="close-settings">{{ t('close') }}</button>
 </dialog>
 <div id="toast" role="status"></div>
 <script id="start" type="application/json">{{ start|tojson }}</script>
