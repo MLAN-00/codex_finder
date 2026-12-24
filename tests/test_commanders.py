@@ -13,6 +13,7 @@ import codex
 import config
 import journal
 import progress
+import updates
 
 ITEMS = {1: {"id": 1, "name": "Osseus Fractus - Lime", "genus": "Osseus", "variant": "$one;", "reward": 0},
          2: {"id": 2, "name": "Osseus Fractus - Teal", "genus": "Osseus", "variant": "$two;", "reward": 0},
@@ -199,6 +200,14 @@ class ApiTests(Case):
         logo = self.client.get("/logo.svg")
         self.assertEqual((logo.status_code, logo.mimetype), (200, "image/svg+xml"))
         logo.close()
+
+    def test_update_link_can_be_turned_off(self):
+        self.write("2026-01-01T100000.01", login("2026-01-01T10:00:00Z", "F1", "Ann"))
+        self.patch(updates, "latest", {"version": "9.0.0", "url": "x"})
+        shown = lambda: self.client.get("/api/state").get_json()["update"]
+        self.assertEqual(shown()["version"], "9.0.0")
+        self.assertEqual(self.post("/api/settings", check_updates="off").get_json()["check_updates"], "off")
+        self.assertIsNone(shown())
 
     def test_choices_are_remembered(self):
         self.post("/api/choices", radius="500", dest="</script>")

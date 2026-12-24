@@ -14,7 +14,8 @@ import uuid
 from pathlib import Path
 
 VERSION = "0.9.0"
-DEVELOPER = "Langsoft"
+DEVELOPER = "LangForge"
+PROJECT_URL = "https://github.com/MLAN-00/codex_finder"
 KOFI = ""  # your Ko-fi page name, e.g. "example" for ko-fi.com/example. The coffee buttons appear once it's set.
 
 LOCAL = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local" / "share")
@@ -36,7 +37,7 @@ CANONN_API_URL = os.environ.get(
 SPANSH_SYSTEMS_URL = "https://spansh.co.uk/api/systems/field_values/system_names"
 
 PORT = int(os.environ.get("PORT", 5077))
-USER_AGENT = f"codex-finder/{VERSION} (personal Elite Dangerous tool)"
+USER_AGENT = f"codex-finder/{VERSION} (+{PROJECT_URL})"
 
 JOURNALS = "Journal.*.log"
 _lock = threading.RLock()
@@ -79,8 +80,9 @@ def write_json(path, data):
 
 
 def settings():
-    """journal_dirs: extra folders to read. srvsurvey_dir: "" to find it. commander: "" to follow the active one."""
-    defaults = {"journal_dirs": [], "srvsurvey_dir": "", "commander": ""}
+    """journal_dirs: extra folders to read. srvsurvey_dir: "" to find it. commander: "" to follow the active one.
+    check_updates: "on" or "off"."""
+    defaults = {"journal_dirs": [], "srvsurvey_dir": "", "commander": "", "check_updates": "on"}
     saved = read_json(DATA_DIR / "settings.json", {})
     return {k: saved[k] if isinstance(saved.get(k), type(v)) else v for k, v in defaults.items()}
 

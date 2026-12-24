@@ -115,17 +115,19 @@ def parse_dump(text):
             "id64": np.array(ids, np.int64), "region": np.array(regions, np.int16)}
 
 
-def fetch(entryid):
-    """Download every reported location of one entry."""
-    req = urllib.request.Request(
-        f"{config.DUMP_URL}/Biology/{entryid}.csv", headers={"User-Agent": config.USER_AGENT})
+def fetch(entryid, etag=""):
+    """(every reported location of one entry, the file's ETag). The locations are None if the ETag still matches."""
+    headers = {"User-Agent": config.USER_AGENT, **({"If-None-Match": etag} if etag else {})}
+    req = urllib.request.Request(f"{config.DUMP_URL}/Biology/{entryid}.csv", headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
-            return parse_dump(r.read().decode("utf-8", "replace"))
+            return parse_dump(r.read().decode("utf-8", "replace")), r.headers.get("ETag") or ""
     except urllib.error.HTTPError as e:
-        if e.code != 404:
-            raise
-        return EMPTY  # nobody has reported this one
+        if e.code == 304:
+            return None, etag
+        if e.code == 404:
+            return EMPTY, ""  # nobody has reported this one
+        raise
 
 
 class LocationStore:
@@ -147,6 +149,14 @@ class LocationStore:
 
     def _path(self, entryid):
         return config.CACHE_DIR / f"{entryid}.npz"
+
+    @staticmethod
+    def _etag(path):
+        try:
+            with np.load(path) as z:
+                return str(z["etag"])
+        except Exception:  # missing, damaged, or saved by an earlier version
+            return ""
 
     def ensure(self, entryids):
         """Load what's cached and queue downloads for anything missing or old."""
@@ -172,11 +182,16 @@ class LocationStore:
 
     def _download(self, entryid):
         try:
-            parsed = fetch(entryid)
+            path = self._path(entryid)
+            parsed, etag = fetch(entryid, self._etag(path) if entryid in self.data else "")
+            if parsed is None:
+                os.utime(path)  # unchanged, so it's good for another week
+                self.failed.pop(entryid, None)
+                return
             tmp = config.CACHE_DIR / f"{entryid}.tmp"
             with open(tmp, "wb") as f:
-                np.savez(f, **parsed)
-            os.replace(tmp, self._path(entryid))
+                np.savez(f, etag=etag, **parsed)
+            os.replace(tmp, path)
             self.data[entryid] = drop_bad_positions(parsed)
             self.failed.pop(entryid, None)
         except Exception as e:

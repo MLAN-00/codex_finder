@@ -10,7 +10,7 @@ dialog::backdrop { background:#000a }
 dialog h2 { margin:0; font-size:20px; font-weight:600 } dialog h3 { margin:20px 0 4px; font-size:15px; font-weight:600 }
 dialog form { margin-top:8px } dialog form input { flex:1; min-width:0 } dialog input,dialog button { background:var(--bg) }
 dialog ul { margin:8px 0; padding:0; list-style:none } dialog li { display:flex; gap:10px; align-items:center; justify-content:space-between; padding:4px 0; overflow-wrap:anywhere }
-#set-srvsurvey { margin-bottom:18px } #close-settings { margin-top:18px } #settings-error { color:#ff8a7a }
+dialog label + p { margin-top:14px } #close-settings { margin-top:18px } #settings-error { color:#ff8a7a }
 #map { display:flex; gap:8px; align-items:center }
 #tally,#summary,#map-age,footer,label { color:var(--dim) }
 form,label { display:flex; gap:8px; align-items:center }

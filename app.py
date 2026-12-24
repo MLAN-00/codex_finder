@@ -20,6 +20,7 @@ import nearby
 import planner
 import progress
 import regions
+import updates
 from journal import JournalWatcher
 
 HERE = Path(__file__).parent
@@ -141,7 +142,8 @@ def state():
     return jsonify(id=fid, commander=me["name"], system=me["system"], pos=me["pos"], region=region,
                    found=[len(progress.found(fid, me, items)), len(here)], jump_range=me["jump_range"],
                    commanders=[{"id": f, "name": n} for f, n in names],
-                   following=config.settings()["commander"] not in everyone, map=location_map.status())
+                   following=config.settings()["commander"] not in everyone, map=location_map.status(),
+                   update=updates.available())
 
 
 @app.get("/api/missing")
@@ -247,7 +249,7 @@ def settings_details():
     return {"journals": [{"path": str(d), "source": source, "files": sum(1 for _ in d.glob(config.JOURNALS))}
                          for d, source in config.journal_dirs()],
             "srvsurvey": str(survey) if survey else None, "srvsurvey_chosen": config.settings()["srvsurvey_dir"],
-            "data": str(config.DATA_DIR)}
+            "check_updates": config.settings()["check_updates"], "data": str(config.DATA_DIR)}
 
 
 @app.get("/api/settings")
@@ -257,7 +259,7 @@ def get_settings():
 
 @app.post("/api/settings")
 def change_settings():
-    """Takes any of {commander, add_journals, remove_journals, srvsurvey_dir}."""
+    """Takes any of {commander, add_journals, remove_journals, srvsurvey_dir, check_updates}."""
     d = request.get_json()
     if not isinstance(d, dict) or not all(isinstance(v, str) for v in d.values()):
         raise UserError("Those settings aren't valid")
@@ -265,6 +267,8 @@ def change_settings():
     folders = config.settings()["journal_dirs"]
     if "commander" in d:
         config.change_settings(commander=d["commander"])
+    if d.get("check_updates") in ("on", "off"):
+        config.change_settings(check_updates=d["check_updates"])
     if "add_journals" in d:
         if not config.has_journals(d["add_journals"]):
             raise UserError("There are no game journals in that folder. Look for files named Journal.….log")
@@ -362,5 +366,6 @@ if __name__ == "__main__":
     url = f"http://127.0.0.1:{config.PORT}"
     print(f"Codex Finder is running at {url}  (Ctrl+C to stop)")
     location_map.keep_fresh()
+    updates.keep_checking()
     threading.Timer(1, webbrowser.open, [url]).start()
     app.run(host="127.0.0.1", port=config.PORT, threaded=True)

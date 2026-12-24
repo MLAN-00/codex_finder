@@ -3,8 +3,9 @@ import sys
 
 from PyInstaller.utils.win32 import versioninfo as v
 
-sys.path.insert(0, SPECPATH)
+sys.path[:0] = [SPECPATH, SPECPATH + "/tools"]
 import config
+import licences
 
 # What Windows shows under Properties > Details
 number = tuple(int(n) for n in config.VERSION.split(".")) + (0,)
@@ -18,7 +19,8 @@ version = v.VSVersionInfo(
 
 a = Analysis(
     ["desktop.py"],
-    datas=[(folder, folder) for folder in ("templates", "static", "data", "assets")] + [("LICENSE", ".")],
+    datas=[(folder, folder) for folder in ("templates", "static", "data", "assets")] + [
+        ("LICENSE", "."), (str(licences.gather(SPECPATH + "/build/licences")), "licences")],
     excludes=["tkinter"],  # only used when running app.py in a browser
 )
 exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name="CodexFinder", console=False,

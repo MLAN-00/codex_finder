@@ -55,7 +55,9 @@ def claim():
     """True if this is the only copy using this data folder. The claim lasts until the program ends."""
     name = "CodexFinder-" + hashlib.sha256(os.path.normcase(str(config.DATA_DIR)).encode()).hexdigest()[:16]
     claim.handle = kernel32.CreateMutexW(None, False, name)
-    return ctypes.get_last_error() != 183  # already exists
+    first = ctypes.get_last_error() != 183  # already exists
+    claim.any = kernel32.CreateMutexW(None, False, "CodexFinder-Running")  # tells the installer to ask you to close it
+    return first
 
 
 def bring_other_forward():
@@ -124,11 +126,13 @@ def main():
     from werkzeug.serving import make_server
 
     import app
+    import updates
     # Give the taskbar our own icon rather than Python's
     ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(f"{config.DEVELOPER}.CodexFinder")
     server = make_server("127.0.0.1", 0, app.app, threaded=True)  # 0: any free port
     threading.Thread(target=server.serve_forever, daemon=True).start()
     app.location_map.keep_fresh()
+    updates.keep_checking()
 
     window = webview.create_window(TITLE, f"http://127.0.0.1:{server.server_port}", width=1400, height=900,
                                    min_size=(760, 500), hidden=True, background_color="#101416",

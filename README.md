@@ -2,79 +2,59 @@
 
 # Codex Finder
 
-Lists every Elite Dangerous biological you haven't scanned, with the nearest reported system and its distance from your ship.
+A free Windows app for Elite Dangerous explorers. It lists every biological you haven't scanned, with the nearest place each one has been reported and how far it is from your ship.
 
-## Run it
+![Codex Finder listing missing biologicals near Sagittarius A*](docs/screenshot.png)
 
-Double-click `run.bat`. It needs [Python](https://www.python.org/downloads/) 3.11 or later. The first run sets up the packages, which takes a minute, then Codex Finder opens in its own window.
+- **Nearest items:** each missing biological, its nearest reported system, and which body it's on
+- **Best stops:** systems with several things you're missing
+- **Route:** plan a trip that picks up missing biologicals along the way
+- Updates by itself as you jump and scan
+- Works with several commanders
 
-It also needs Microsoft's WebView2 Runtime, which most Windows PCs already have. If yours doesn't, Codex Finder offers to open the download page.
+## Install
 
-If something goes wrong, **Settings > Open log folder** shows the details.
+1. Go to the [Releases page](https://github.com/MLAN-00/codex_finder/releases) and download the file ending in `-setup.exe`.
+2. Run it. You don't need to be an administrator.
+3. Open **Codex Finder** from the Start menu. It finds your game journals by itself.
 
-If your game journals aren't found, **Settings** opens so you can choose the folder. You don't need SrvSurvey, but if you have it, scans it has recorded are counted too.
+To run it without installing, download the `-portable.zip` instead, extract all of it, and run `CodexFinder.exe`.
 
-## Commanders
+**Windows may say it "protected your PC".** That's because the app is new and isn't signed yet. Check you downloaded it from the page above, then choose **More info > Run anyway**. Each release lists SHA-256 checksums if you'd like to check the file.
 
-If you have more than one account, choose a commander at the top of the page. **Follow active commander** shows whoever logged in most recently. Each commander has their own position, scans and route. To include commanders from another Windows user, add their journal folder in **Settings**.
+You need 64-bit Windows 10 or 11.
 
-Scans come from your journals, so any made on another PC may be missing. Click an item and press **Mark as scanned** to count it. Items you've marked are listed below the table, where you can unmark them.
+## Using it
 
-Scans from before a save reset aren't counted, nor is anything from the separate Legacy galaxy.
+**Choose how far to look.** The **Within** slider goes from 50 to 100,000 ly. Only items reported within that distance are listed and downloaded, so a bigger distance means more downloads.
 
-## Choose how far to look
+**Plan a route.** On the **Route** tab, enter a destination and a detour allowance. 5% means the whole trip may be up to 5% longer than a straight line. **Max stops** is optional. The route starts from "Measuring from", and uses the "Count as missing" and "Type" choices. It stays the same as you fly, and stops tick themselves off once you've scanned everything there or moved on. Press **Plot route** again to plan afresh from where you are.
 
-The **Within** slider sets how far from your position to search, from 50 to 100,000 ly. It starts at 1,000 ly. You can also type a distance.
+**Switch commander.** If you have more than one account, a menu appears at the top. **Follow active commander** shows whoever logged in most recently. Each commander has their own position, scans and route.
 
-Only items reported within that distance are listed and downloaded. Plotting a route downloads only the items reported within its detour allowance. A bigger distance means more downloads. Files are kept in `cache/` and renewed after 7 days when next needed, or after you press **Update locations**.
+**Get the latest reports.** **Update locations** fetches the newest reports for the items you're looking at. They also renew every 7 days. **Refresh map** checks for items reported in new areas, and happens by itself once a day while the app is open.
 
-Canonn has one file per item, covering the whole galaxy, so each file also holds locations outside your distance. `data/location_index.npz` is a rough map of where each item has been reported, which tells the program which files it can skip.
+## Questions
 
-The map refreshes itself once a day while the program is open, or when you next open it. **Refresh map** does it straight away, and the text beside it shows how many days ago it was last done. A refresh asks Canonn only for reports added since last time, so it's usually a small download. The refreshed map is kept in `cache/`.
+**It can't find my journals.** Open **Settings** and choose the folder with files named `Journal.….log`. You can also add another Windows user's folder there.
 
-## Plot a route
+**It says I'm missing something I've scanned.** Scans are read from the journals on this PC, so any made on another PC may be missing. Click the item and press **Mark as scanned**. You can undo this below the table. Scans from before a save reset, or from the separate Legacy galaxy, don't count.
 
-On the **Route** tab, enter a destination and a detour allowance. 5% means the whole trip may be up to 5% longer than a straight line. **Max stops** is optional. The route starts from "Measuring from", and uses the "Count as missing" and "Type" choices.
+**Do I need SrvSurvey?** No. If you have it, scans it has recorded are counted too.
 
-The route stays fixed as you fly. Stops tick themselves off once you've scanned everything there, or moved on. You can also tick them by hand. Press **Plot route** again to plan afresh from where you are.
+**Is there somewhere closer?** Possibly. Locations are reports from other commanders, so there may be a nearer one nobody has reported.
 
-"Jumps" is the fewest possible, using your ship's best jump range from the journal. It ignores neutron boosts and gaps between stars.
+**What does "Jumps" mean?** The fewest possible jumps, using your ship's best range from the journal. It ignores neutron boosts and gaps between stars.
 
-## Where the data comes from
+**Something went wrong.** **Settings > Open log folder** has the details. Please include them if you [report a problem](https://github.com/MLAN-00/codex_finder/issues), but check them for anything private first.
 
-| What | Source |
-|---|---|
-| What you've scanned | The game's journals and, if installed, SrvSurvey's `<FID>-codex.json` files (read only) |
-| List of biologicals | Canonn Research's codex list |
-| Where you are | The game's journals (read only) |
-| Reported locations | Canonn Research's public codex files |
-| Bodies, arrival distance and gravity | Canonn Research's system lookup |
-| System names and positions | Spansh |
+## Privacy
 
-The page checks for jumps and new scans every 5 seconds.
-
-## Files
-
-Your settings, marks and downloads are kept in `%LOCALAPPDATA%\Langsoft\CodexFinder`, not in the program's folder. Where this page says `cache/`, it means the one in there.
-
-- `desktop.py`: the Windows app, which shows the page in its own window
-- `app.py`: web server and API
-- `codex.py`: codex list, SrvSurvey's records, downloads and distance searches
-- `progress.py`: adds up what you've scanned, including items marked by hand
-- `nearby.py`: works out which location files are worth downloading
-- `bodies.py`: finds which body each item is on
-- `planner.py`: route planning
-- `journal.py`: reads every commander's position and scans
-- `regions.py`: galactic region lookup
-- `config.py`: settings and finding folders
-- `templates/`, `static/`: the page
-- `tools/build_index.py`: updates the codex list and map that come with the program (run before each release)
-- `tests/`: run with `python -m unittest discover tests`
-
-## For developers
-
-- To work on the page in a browser, run `python app.py` (or press **F5** in VS Code). It opens at http://127.0.0.1:5077.
-- To build the `.exe`, run `pip install -r requirements-dev.txt`, then `python -m PyInstaller --noconfirm CodexFinder.spec`. The result is the whole `dist/CodexFinder` folder, not just the `.exe` inside it.
+- Your journals are read on your PC and never uploaded. They're never changed.
+- To look things up, the app sends system names and system ID numbers to Canonn and Spansh. These can include where you are or where you're going. It doesn't send your commander name or account ID.
+- It asks GitHub once a day whether there's a new version. You can turn this off in **Settings**.
+- There are no adverts, accounts or tracking.
+- Settings and downloads are kept in `%LOCALAPPDATA%\LangForge\CodexFinder`.
 
 ## Thanks to
 
@@ -85,6 +65,8 @@ Your settings, marks and downloads are kept in `%LOCALAPPDATA%\Langsoft\CodexFin
 
 ## Licence
 
-Codex Finder is free to use, change and share under the [MIT licence](LICENSE). It comes with no warranty.
+Codex Finder is free to use, change and share under the [MIT licence](LICENSE). It comes with no warranty. Licences for the software it's built with are in the app's `_internal\licences` folder.
 
 Codex Finder is an unofficial fan-made tool. It is not affiliated with or endorsed by Frontier Developments. Elite Dangerous is a trademark of Frontier Developments plc.
+
+Want to help, or build it yourself? See [CONTRIBUTING.md](CONTRIBUTING.md).

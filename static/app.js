@@ -458,6 +458,7 @@ function showSettings(s) {
   if (!s.journals.length) $('journal-list').append(el('li', {textContent: 'No journals found yet.'}));
   $('srvsurvey-found').textContent = s.srvsurvey ? `Using ${s.srvsurvey}` : 'Not found';
   $('set-srvsurvey').querySelector('input').value = s.srvsurvey_chosen;
+  $('check-updates').checked = s.check_updates === 'on';
   $('data-folder').textContent = s.data;
 }
 function settingsError(e) { $('settings-error').textContent = e ? e.message : ''; $('settings-error').hidden = !e; }
@@ -471,6 +472,7 @@ async function openSettings() {
 }
 $('open-settings').onclick = openSettings;
 document.querySelectorAll('.open-logs').forEach(b => b.onclick = () => post('/api/logs', {}).catch(showError));
+$('check-updates').onchange = e => changeSettings({check_updates: e.target.checked ? 'on' : 'off'});
 $('open-about').onclick = () => $('about').showModal();
 $('close-about').onclick = () => $('about').close();
 $('close-settings').onclick = () => $('settings').close();
@@ -498,6 +500,8 @@ async function poll() {
   try {
     const s = await api('/api/state');
     showMap(s.map);
+    $('update').hidden = !s.update;
+    if (s.update) { $('update').href = s.update.url; $('update').textContent = `Version ${s.update.version} is available`; }
     if (!s.commander) {
       ship = null; lastShip = '';
       if (!askedForFolder) { askedForFolder = true; openSettings(); }

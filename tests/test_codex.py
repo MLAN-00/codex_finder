@@ -18,6 +18,7 @@ import nearby
 import planner
 import progress
 import regions
+import updates
 
 # Real rows from Canonn's file for Croceum Anemone, plus a repeat and a broken line
 SAMPLE = """Byua Euq EG-Y e41,-1265.18750,39.81250,5540.09375,2100402,177370826188,18,18
@@ -75,6 +76,40 @@ class ApiTests(unittest.TestCase):
 
 def make_index(positions):
     return nearby.Index({i: (nearby.to_cells(p), 0, 0) for i, p in positions.items()})
+
+
+class DownloadTests(unittest.TestCase):
+    def test_unchanged_files_are_kept(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        asked = []
+
+        def fetch(entryid, etag=""):
+            asked.append(etag)
+            return (None, etag) if etag == '"a"' else (codex.parse_dump(SAMPLE), '"a"')
+
+        with mock.patch.object(codex.config, "CACHE_DIR", Path(folder.name)), mock.patch.object(codex, "fetch", fetch):
+            store = codex.LocationStore()
+            store._download(1)
+            path = store._path(1)
+            os.utime(path, (1, 1))
+            store._download(1)
+            self.assertGreater(path.stat().st_mtime, 1)
+            store = codex.LocationStore()  # nothing loaded yet, so it must ask for the whole file
+            store._download(1)
+        self.assertEqual(asked, ["", '"a"', ""])
+        self.assertEqual(len(store.data[1]["name"]), 3)
+
+
+class UpdateTests(unittest.TestCase):
+    def test_newest(self):
+        def releases(*tags):
+            return [{"tag_name": t, "prerelease": "-" in t} for t in tags]
+        version = lambda found: found and found["version"]
+        self.assertIsNone(updates.newest(releases("v0.9.0", "v0.8.0", "nonsense"), "0.9.0"))
+        self.assertEqual(version(updates.newest(releases("v0.9.0", "v0.10.0-beta", "v0.9.1"), "0.9.0")), "0.10.0")
+        self.assertEqual(version(updates.newest(releases("v2.0.0-beta", "v1.1"), "1.0.0")), "1.1.0")
+        self.assertIsNone(updates.newest([{"tag_name": "v3.0.0", "draft": True}], "1.0.0"))
 
 
 class NearbyTests(unittest.TestCase):

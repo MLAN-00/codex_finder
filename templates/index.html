@@ -72,7 +72,7 @@
   <details id="elsewhere" hidden><summary></summary><p></p></details>
 </main>
 <footer>Locations are commander reports collected by Canonn Research. Something closer may exist that nobody has reported.
-  <span class="footer-links"><button type="button" class="pill" id="open-about">About</button> {{ coffee() }}</span></footer>
+  <span class="footer-links"><a class="pill coffee" id="update" target="_blank" rel="noopener" hidden></a> <button type="button" class="pill" id="open-about">About</button> {{ coffee() }}</span></footer>
 <dialog id="about" aria-labelledby="about-title">
   <div class="brand">
     <img src="/logo.svg" alt="" width="72" height="72">
@@ -106,6 +106,8 @@
   <p id="srvsurvey-found"></p>
   <form id="set-srvsurvey"><input aria-label="SrvSurvey folder" placeholder="Found automatically" spellcheck="false">
     <button type="button" class="browse">Browse…</button><button>Save</button></form>
+  <h3>Updates</h3>
+  <label><input type="checkbox" id="check-updates"> Look for a new version on GitHub once a day</label>
   <p class="quiet">Codex Finder's own files are in <span id="data-folder"></span></p>
   <p><button type="button" class="open-logs" title="Details of any problems, useful when reporting one">Open log folder</button></p>
   <button type="button" id="close-settings">Close</button>
