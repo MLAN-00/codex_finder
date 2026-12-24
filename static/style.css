@@ -1,7 +1,7 @@
 :root { --bg:#101416; --panel:#192023; --line:#2b363a; --text:#e4e9e8; --dim:#94a3a3; --accent:#ff9a3c; --good:#6fd6a4; }
 * { box-sizing:border-box }
 body { margin:0 auto; max-width:1440px; padding:24px; background:var(--bg); color:var(--text); font:15px/1.5 "Segoe UI",system-ui,sans-serif }
-header { display:flex; flex-wrap:wrap; gap:16px 32px; justify-content:space-between; align-items:end }
+header { display:flex; flex-wrap:wrap; gap:16px 20px; justify-content:space-between; align-items:end }
 h1 { margin:0; font-size:26px; font-weight:600 }
 p { margin:0 }
 .quiet,#srvsurvey-found { overflow-wrap:anywhere }
@@ -16,7 +16,7 @@ dialog ul { margin:8px 0; padding:0; list-style:none } dialog li { display:flex;
 form,label { display:flex; gap:8px; align-items:center }
 input,select,button { font:inherit; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px 10px }
 select { max-width:270px }
-#system { width:250px } #search { width:150px } #radius { width:96px }
+#system { width:210px } #search { width:150px } #radius { width:96px }
 button { cursor:pointer } button:hover { border-color:var(--accent) }
 :focus-visible { outline:2px solid var(--accent); outline-offset:1px }
 #controls { display:flex; flex-wrap:wrap; gap:12px 18px; align-items:center; margin:22px 0 14px }
@@ -58,7 +58,13 @@ a { color:var(--accent); text-decoration:none } a:hover { text-decoration:underl
 .more td { background:#141a1c; color:var(--dim) } .more ol { margin:0; padding-left:22px } .more li { margin:4px 0 }
 .names { color:var(--dim) }
 details { margin-top:20px; color:var(--dim) } summary { cursor:pointer }
-footer { margin-top:28px; font-size:13px }
+footer { display:flex; flex-wrap:wrap; gap:10px 20px; align-items:center; justify-content:space-between; margin-top:28px; font-size:13px }
+.brand { display:flex; gap:14px; align-items:center } .brand img { flex:none }
+.footer-links { display:flex; gap:8px; align-items:center }
+.coffee { border-color:var(--accent); color:var(--accent) }
+#about > p { margin-top:14px } #about h3 + p { margin-top:4px } #about a:not(.pill) { color:var(--accent) } #about li { justify-content:start }
+#about details { margin-top:16px } #about summary { cursor:pointer } #about pre { max-height:180px; overflow:auto; padding:10px; background:var(--bg); border-radius:6px; font-size:12px; white-space:pre-wrap }
+.buttons { display:flex; gap:10px; align-items:center }
 #toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:var(--good); color:#0c1a14; font-weight:600; padding:8px 16px; border-radius:6px; opacity:0; transition:opacity .2s; pointer-events:none }
 #toast.on { opacity:1 }
 @media (max-width:760px) { body { padding:14px } main { overflow-x:auto } }

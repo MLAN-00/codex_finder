@@ -1,17 +1,22 @@
+{% macro coffee() %}{% if about.KOFI %}<a class="pill coffee" href="https://ko-fi.com/{{ about.KOFI }}" target="_blank" rel="noopener" title="Opens Ko-fi in your browser">Buy me a coffee</a>{% endif %}{% endmacro -%}
+{% macro link(url, text) %}<a href="{{ url }}" target="_blank" rel="noopener">{{ text }}</a>{% endmacro -%}
 <!doctype html>
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Codex Finder</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="/logo.svg">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
 <header>
-  <div>
-    <h1>Codex Finder</h1>
-    <p id="tally">Reading your progress…</p>
+  <div class="brand">
+    <img src="/logo.svg" alt="" width="52" height="52">
+    <div>
+      <h1>Codex Finder</h1>
+      <p id="tally">Reading your progress…</p>
+    </div>
   </div>
   <label id="commander-label" hidden>Commander <select id="commander"></select></label>
   <form id="where">
@@ -66,7 +71,28 @@
   <details id="marked" hidden><summary></summary><p></p></details>
   <details id="elsewhere" hidden><summary></summary><p></p></details>
 </main>
-<footer>Locations are commander reports collected by Canonn Research. Something closer may exist that nobody has reported.</footer>
+<footer>Locations are commander reports collected by Canonn Research. Something closer may exist that nobody has reported.
+  <span class="footer-links"><button type="button" class="pill" id="open-about">About</button> {{ coffee() }}</span></footer>
+<dialog id="about" aria-labelledby="about-title">
+  <div class="brand">
+    <img src="/logo.svg" alt="" width="72" height="72">
+    <div><h2 id="about-title">Codex Finder</h2><p class="quiet">Version {{ about.VERSION }} by {{ about.DEVELOPER }}</p></div>
+  </div>
+  <p>Finds the nearest reported location of every Elite Dangerous biological you haven't scanned. Free and open source.</p>
+  {% if about.KOFI %}<p class="buttons">{{ coffee() }} <span class="quiet">Entirely optional. Every feature is free.</span></p>{% endif %}
+  <h3>Thanks to</h3>
+  <ul>
+    <li><span>{{ link("https://canonn.science", "Canonn Research") }} and the commanders who send them reports: locations, bodies and the codex list</span></li>
+    <li><span>{{ link("https://spansh.co.uk", "Spansh") }}: system names and positions</span></li>
+    <li><span>{{ link("https://github.com/njthomson/SrvSurvey", "SrvSurvey") }} by CMDR Grinning2001: optional extra scan records</span></li>
+    <li><span>{{ link("https://github.com/klightspeed/EliteDangerousRegionMap", "Region map") }} by Ben Peddell: which region a system is in</span></li>
+  </ul>
+  <h3>Unofficial</h3>
+  <p class="quiet">Codex Finder is an unofficial fan-made tool. It is not affiliated with or endorsed by Frontier Developments. Elite Dangerous is a trademark of Frontier Developments plc.</p>
+  <details><summary>Licence (MIT)</summary><pre>{{ licence }}</pre></details>
+  <p class="buttons"><button type="button" class="open-logs" title="Details of any problems, useful when reporting one">Open log folder</button>
+    <button type="button" id="close-about" autofocus>Close</button></p>
+</dialog>
 <dialog id="settings" aria-labelledby="settings-title">
   <h2 id="settings-title">Settings</h2>
   <p id="settings-error" role="alert" hidden></p>
@@ -81,7 +107,7 @@
   <form id="set-srvsurvey"><input aria-label="SrvSurvey folder" placeholder="Found automatically" spellcheck="false">
     <button type="button" class="browse">Browse…</button><button>Save</button></form>
   <p class="quiet">Codex Finder's own files are in <span id="data-folder"></span></p>
-  <p><button type="button" id="open-logs" title="Details of any problems, useful when reporting one">Open log folder</button></p>
+  <p><button type="button" class="open-logs" title="Details of any problems, useful when reporting one">Open log folder</button></p>
   <button type="button" id="close-settings">Close</button>
 </dialog>
 <div id="toast" role="status"></div>

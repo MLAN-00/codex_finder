@@ -1,3 +1,5 @@
+<img src="assets/logo.svg" alt="" width="96" align="right">
+
 # Codex Finder
 
 Lists every Elite Dangerous biological you haven't scanned, with the nearest reported system and its distance from your ship.
@@ -73,3 +75,16 @@ Your settings, marks and downloads are kept in `%LOCALAPPDATA%\Langsoft\CodexFin
 
 - To work on the page in a browser, run `python app.py` (or press **F5** in VS Code). It opens at http://127.0.0.1:5077.
 - To build the `.exe`, run `pip install -r requirements-dev.txt`, then `python -m PyInstaller --noconfirm CodexFinder.spec`. The result is the whole `dist/CodexFinder` folder, not just the `.exe` inside it.
+
+## Thanks to
+
+- [Canonn Research](https://canonn.science), and the commanders who send them reports, for locations, bodies and the codex list
+- [Spansh](https://spansh.co.uk) for system names and positions
+- [SrvSurvey](https://github.com/njthomson/SrvSurvey) by CMDR Grinning2001 for optional extra scan records
+- [EliteDangerousRegionMap](https://github.com/klightspeed/EliteDangerousRegionMap) by Ben Peddell for the galactic region map
+
+## Licence
+
+Codex Finder is free to use, change and share under the [MIT licence](LICENSE). It comes with no warranty.
+
+Codex Finder is an unofficial fan-made tool. It is not affiliated with or endorsed by Frontier Developments. Elite Dangerous is a trademark of Frontier Developments plc.

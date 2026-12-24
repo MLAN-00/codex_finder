@@ -125,7 +125,7 @@ def main():
 
     import app
     # Give the taskbar our own icon rather than Python's
-    ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Langsoft.CodexFinder")
+    ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(f"{config.DEVELOPER}.CodexFinder")
     server = make_server("127.0.0.1", 0, app.app, threaded=True)  # 0: any free port
     threading.Thread(target=server.serve_forever, daemon=True).start()
     app.location_map.keep_fresh()

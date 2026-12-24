@@ -13,11 +13,15 @@ import threading
 import uuid
 from pathlib import Path
 
+VERSION = "0.9.0"
+DEVELOPER = "Langsoft"
+KOFI = ""  # your Ko-fi page name, e.g. "example" for ko-fi.com/example. The coffee buttons appear once it's set.
+
 LOCAL = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local" / "share")
 ROAMING = Path(os.environ.get("APPDATA") or Path.home())
 
 # Everything the program saves goes here, never beside the program itself
-DATA_DIR = Path(os.environ.get("CODEX_DATA_DIR") or LOCAL / "Langsoft" / "CodexFinder")
+DATA_DIR = Path(os.environ.get("CODEX_DATA_DIR") or LOCAL / DEVELOPER / "CodexFinder")
 
 # Downloaded location files are kept here, and re-downloaded once they are this old
 CACHE_DIR = Path(os.environ.get("CODEX_CACHE_DIR") or DATA_DIR / "cache")
@@ -32,7 +36,7 @@ CANONN_API_URL = os.environ.get(
 SPANSH_SYSTEMS_URL = "https://spansh.co.uk/api/systems/field_values/system_names"
 
 PORT = int(os.environ.get("PORT", 5077))
-USER_AGENT = "codex-finder/1.0 (personal Elite Dangerous tool)"
+USER_AGENT = f"codex-finder/{VERSION} (personal Elite Dangerous tool)"
 
 JOURNALS = "Journal.*.log"
 _lock = threading.RLock()

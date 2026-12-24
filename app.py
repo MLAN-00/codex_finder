@@ -11,7 +11,7 @@ import webbrowser
 from functools import lru_cache
 from pathlib import Path
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, render_template, request, send_from_directory
 
 import bodies
 import codex
@@ -22,6 +22,7 @@ import progress
 import regions
 from journal import JournalWatcher
 
+HERE = Path(__file__).parent
 app = Flask(__name__)
 app.json.sort_keys = False
 app.config["MAX_CONTENT_LENGTH"] = 5_000_000
@@ -118,7 +119,13 @@ def save_choices():
 @app.get("/")
 def index():
     names = [{"id": i, "name": n} for i, n in enumerate(regions.NAMES) if n]
-    return render_template("index.html", regions=names, start={"token": TOKEN, "saved": page_choices()})
+    licence = (HERE / "LICENSE").read_text("utf-8")
+    return render_template("index.html", regions=names, about=config, licence=licence, start={"token": TOKEN, "saved": page_choices()})
+
+
+@app.get("/logo.svg")
+def logo():
+    return send_from_directory(HERE / "assets", "logo.svg")
 
 
 @app.get("/api/state")

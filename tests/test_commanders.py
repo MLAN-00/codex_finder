@@ -188,6 +188,18 @@ class ApiTests(Case):
         self.assertEqual(self.client.get("/", headers={"Host": "evil.example:5077"}).status_code, 403)
         self.assertEqual(self.client.get("/", headers={"Host": "127.0.0.1:5077"}).status_code, 200)
 
+    def test_about_and_coffee_button(self):
+        page = lambda: self.client.get("/").get_data(as_text=True)
+        for text in (config.VERSION, config.DEVELOPER, "not affiliated with", "MIT License"):
+            self.assertIn(text, page())
+        self.patch(config, "KOFI", "")
+        self.assertNotIn("ko-fi.com", page())
+        config.KOFI = "someone"  # put back by the patch above
+        self.assertEqual(page().count("https://ko-fi.com/someone"), 2)
+        logo = self.client.get("/logo.svg")
+        self.assertEqual((logo.status_code, logo.mimetype), (200, "image/svg+xml"))
+        logo.close()
+
     def test_choices_are_remembered(self):
         self.post("/api/choices", radius="500", dest="</script>")
         self.post("/api/choices", radius=None)

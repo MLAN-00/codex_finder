@@ -470,7 +470,9 @@ async function openSettings() {
   try { showSettings(await api('/api/settings')); } catch (e) { settingsError(e); }
 }
 $('open-settings').onclick = openSettings;
-$('open-logs').onclick = () => post('/api/logs', {}).catch(settingsError);
+document.querySelectorAll('.open-logs').forEach(b => b.onclick = () => post('/api/logs', {}).catch(showError));
+$('open-about').onclick = () => $('about').showModal();
+$('close-about').onclick = () => $('about').close();
 $('close-settings').onclick = () => $('settings').close();
 $('add-journals').onsubmit = async e => {
   e.preventDefault();
