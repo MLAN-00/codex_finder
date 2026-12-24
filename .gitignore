@@ -1,0 +1,7 @@
+.venv/
+cache/
+__pycache__/
+TODO.md
+_to_delete/
+build/
+dist/

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Codex Finder">
+  <rect width="256" height="256" rx="52" fill="#101416"/>
+  <g fill="none" stroke="#ff9a3c" stroke-width="13" stroke-linecap="round">
+    <path d="M151 41a90 90 0 0 1 64 64M215 151a90 90 0 0 1-64 64M105 215a90 90 0 0 1-64-64M41 105a90 90 0 0 1 64-64"/>
+    <path d="M128 22v24M234 128h-24M128 234v-24M22 128h24"/>
+  </g>
+  <path d="M128 186V112" fill="none" stroke="#6fd6a4" stroke-width="11" stroke-linecap="round"/>
+  <g fill="#6fd6a4">
+    <path d="M128 122c-20-16-20-42 0-60 20 18 20 44 0 60z"/>
+    <path d="M124 150c-26 2-44-12-48-38 26-2 44 12 48 38z"/>
+    <path d="M132 150c26 2 44-12 48-38-26-2-44 12-48 38z"/>
+  </g>
+</svg>

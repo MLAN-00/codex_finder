@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Codex Finder</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <div>
+    <h1>Codex Finder</h1>
+    <p id="tally">Reading your progress…</p>
+  </div>
+  <form id="where">
+    <label for="system">Measuring from</label>
+    <input id="system" autocomplete="off" spellcheck="false">
+    <button>Go</button>
+    <button type="button" id="follow" hidden>Back to my ship</button>
+  </form>
+</header>
+
+<div id="progress" hidden><div id="bar"></div><span id="progress-text"></span></div>
+<p id="error" role="alert" hidden></p>
+
+<section id="controls">
+  <div class="tabs" role="group" aria-label="View">
+    <button data-view="items" aria-pressed="true">Nearest items</button>
+    <button data-view="stops" aria-pressed="false">Best stops</button>
+    <button data-view="route" aria-pressed="false">Route</button>
+  </div>
+  <label>Count as missing
+    <select id="region">
+      <option value="0">Never scanned anywhere</option>
+      <option value="here">Not scanned in my current region</option>
+      <optgroup label="Not scanned in…">
+        {% for r in regions %}<option value="{{ r.id }}">{{ r.name }}</option>{% endfor %}
+      </optgroup>
+    </select>
+  </label>
+  <label>Type <select id="genus"><option value="">All</option></select></label>
+  <label class="lists">Search <input id="search" type="search" placeholder="Umbrux, teal…"></label>
+  <label class="lists" title="Only locations this close are listed and downloaded">Within
+    <input id="radius-slider" type="range" min="0" max="100" step="1" aria-label="Search distance">
+    <input id="radius" type="number" min="1" max="100000" step="any"> ly</label>
+  <button id="refresh" title="Download the latest reported locations from Canonn">Update locations</button>
+  <span id="map"><button id="map-refresh" title="Check Canonn for items reported in new areas. This happens by itself once a day while Codex Finder is open.">Refresh map</button>
+    <span id="map-age" role="status"></span></span>
+</section>
+
+<form id="route-form" hidden>
+  <label>Destination <input id="dest" required autocomplete="off" spellcheck="false" placeholder="Colonia"></label>
+  <label title="How much longer than a straight line the trip may be">Detour allowance
+    <input id="percent-slider" type="range" min="0" max="100" step="1" aria-label="Detour allowance">
+    <input id="percent" type="number" min="0" max="200" step="any" required> %</label>
+  <label>Max stops <input id="max-stops" type="number" min="1" max="1000" placeholder="no limit"></label>
+  <button id="plot">Plot route</button>
+</form>
+
+<main>
+  <p id="summary"></p>
+  <table id="table"><thead></thead><tbody></tbody></table>
+  <details id="elsewhere" hidden><summary></summary><p></p></details>
+</main>
+<footer>Locations are commander reports collected by Canonn Research. Something closer may exist that nobody has reported.</footer>
+<div id="toast" role="status"></div>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

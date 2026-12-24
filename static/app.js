@@ -1,0 +1,446 @@
+const $ = id => document.getElementById(id);
+const ly = n => n.toLocaleString('en-GB', {minimumFractionDigits: 1, maximumFractionDigits: 1});
+
+let ship = null;      // where the game says you are
+let manual = null;    // a system you typed, if any
+let view = 'items';
+let data = {rows: [], stops: []};
+let sort = {items: ['distance', 1], stops: ['count', -1], route: [null, 1]};
+let route = null;     // the plotted route; it stays put as you travel until you plot again
+let scanned = new Set();
+let open = null;      // id of the expanded item
+let loadId = 0, timer = null, lastShip = '';
+
+const saved = (key, fallback) => { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } };
+const save = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
+
+function el(tag, props = {}, ...kids) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...kids);
+  return node;
+}
+
+async function api(path, options) {
+  let res;
+  try { res = await fetch(path, options); }
+  catch { throw new Error('Codex Finder has stopped. Start it again with run.bat or F5 in VS Code.'); }
+  const body = await res.json().catch(() => ({error: `The server had a problem (${res.status}). See its window for details.`}));
+  if (!res.ok) throw new Error(body.error || `Error ${res.status}`);
+  return body;
+}
+
+// Loading runs on its own, so it may only clear errors it raised itself
+let errorFrom = null;
+function showError(e, from = 'user') {
+  if (!e && from === 'load' && errorFrom === 'user') return;
+  errorFrom = e ? from : null;
+  $('error').textContent = e ? e.message : '';
+  $('error').hidden = !e;
+}
+
+const place = () => manual || ship;
+const region = () => $('region').value === 'here' ? (place()?.region || 0) : +$('region').value;
+const DEFAULT_RADIUS = 1000, MIN_RADIUS = 50, MAX_RADIUS = 100000;
+const radius = () => Math.min(Math.max(+$('radius').value || DEFAULT_RADIUS, 1), MAX_RADIUS);
+const radiusText = () => radius().toLocaleString('en-GB') + ' ly';
+// The slider is logarithmic, so short distances are as easy to pick as long ones
+const fromSlider = t => +(MIN_RADIUS * (MAX_RADIUS / MIN_RADIUS) ** (t / 100)).toPrecision(2);
+const toSlider = r => 100 * Math.log(Math.max(r, MIN_RADIUS) / MIN_RADIUS) / Math.log(MAX_RADIUS / MIN_RADIUS);
+
+function params(extra = {}) {
+  const [x, y, z] = place().pos;
+  return new URLSearchParams({x, y, z, region: region(), radius: radius(), ...extra});
+}
+
+async function load() {
+  clearTimeout(timer);
+  if (!place()?.pos) return;
+  const id = ++loadId;
+  try {
+    if (view === 'route') {
+      if (route) scanned = new Set((await api('/api/scanned?' + params({region: route.region_scope}))).found);
+      if (id === loadId) { showError(null, 'load'); $('progress').hidden = true; render(); }
+      return;
+    }
+    const d = await api(`/api/${view === 'items' ? 'missing' : 'stops'}?` + params());
+    if (id !== loadId) return;           // a newer request has replaced this one
+    showError(null, 'load');
+    if (view === 'items') { data = {...data, ...d}; fillGenus(); } else data.stops = d.stops;
+    showProgress(d.progress);
+    render();
+    if (d.progress.pending) timer = setTimeout(load, 2000);
+  } catch (e) { if (id === loadId) showError(e, 'load'); }
+}
+
+function showProgress(p) {
+  $('progress').hidden = !p.pending && !p.failed;
+  $('bar').style.width = 100 * p.ready / (p.total || 1) + '%';
+  $('progress-text').textContent = p.pending
+    ? `Fetching reported locations from Canonn: ${p.ready} of ${p.total}` + (p.ready < p.total ? '. The list fills in as they arrive.' : ' ready, updating the rest.')
+    : `${p.failed} items couldn't be downloaded (${p.error}). Press “Update locations” to retry.`;
+}
+
+function fillGenus() {
+  const chosen = $('genus').value;
+  const names = [...data.genera];
+  if (chosen && !names.includes(chosen)) names.push(chosen);
+  $('genus').replaceChildren(new Option('All', ''), ...names.map(n => new Option(n, n)));
+  $('genus').value = chosen;
+}
+
+function toast(text, ms = 1500) {
+  $('toast').textContent = text; $('toast').classList.add('on'); setTimeout(() => $('toast').classList.remove('on'), ms);
+}
+function copy(system) {
+  navigator.clipboard.writeText(system).then(() => toast(`Copied ${system}`), () => showError(new Error('The browser blocked copying.')));
+}
+
+function systemLinks(p) {
+  const link = (text, picture, cls, href) => el('a', {className: 'pill ' + cls, href, target: '_blank', rel: 'noopener',
+    title: `Open ${p.system} on ${text}`}, icon(picture), text);
+  return [
+    copyButton(p.system),
+    link('Canonn', 'leaf', 'canonn', 'https://canonn-science.github.io/canonn-signals/?system=' + encodeURIComponent(p.system)),
+    link('Spansh', 'planet', 'spansh', 'https://spansh.co.uk/system/' + p.id64),
+  ];
+}
+
+const ICONS = {
+  search: '<circle cx="7" cy="7" r="4.500"/><path d="M10.500 10.500 14 14"/>',
+  copy: '<rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5v-2A1 1 0 0 0 9.500 2.500h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/>',
+  leaf: '<path d="M13.500 2.500C6 2.500 3 6 3 9.500c0 2 1.500 3.500 3.500 3.500 4 0 7-4 7-10.500z"/><path d="M2.500 14 8.500 7.500"/>',
+  planet: '<circle cx="8" cy="8" r="3.700"/><path d="M4.700 9.900C2.300 11.400 1.100 12.700 1.500 13.300c.6 1 4.100-.5 7.900-3s6.300-5.300 5.700-6.200c-.4-.6-2-.3-4.400.8"/>',
+};
+function icon(name) {
+  const span = el('span', {className: 'icon'});
+  span.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true">${ICONS[name]}</svg>`;
+  return span;
+}
+const copyButton = system => el('button', {type: 'button', className: 'pill', title: `Copy ${system}`, ariaLabel: `Copy ${system}`, onclick: () => copy(system)}, icon('copy'), 'Copy');
+
+// --- Bodies: looked up for the first rows only; the rest have a button ---
+const AUTO_ROWS = 20;
+const bodies = new Map();   // "id64|item" -> [{body, ls, g}], or null if the lookup failed
+const asked = new Set();    // keys whose button has been pressed
+let lookingUp = false, lookupTimer = null;
+const bodyKey = (id64, item) => `${id64}|${item}`;
+
+/** Draw a cell now, and again once its bodies are known. auto: look them up without being asked. */
+function bodyCell(node, id64, system, items, draw, auto) {
+  node.wants = {id64, system, items, auto};
+  node.redraw = () => node.replaceChildren(...draw());
+  node.redraw();
+  return node;
+}
+
+/** Items in this cell that should be looked up but haven't been. */
+const waiting = w => w.items.filter(i => { const k = bodyKey(w.id64, i); return !bodies.has(k) && (w.auto || asked.has(k)); });
+
+/** Wait for typing and sorting to settle before contacting Canonn. */
+function scheduleLookup() { clearTimeout(lookupTimer); lookupTimer = setTimeout(lookUpBodies, 600); }
+
+async function lookUpBodies() {
+  if (lookingUp) return;
+  const batch = new Map();
+  for (const {wants: w} of document.querySelectorAll('.bodies')) {
+    const items = waiting(w);
+    if (!items.length) continue;
+    const entry = batch.get(w.id64) || {id64: w.id64, system: w.system, items: []};
+    entry.items = [...new Set([...entry.items, ...items])];
+    batch.set(w.id64, entry);
+    if (batch.size === 4) break;
+  }
+  if (!batch.size) return;
+  lookingUp = true;
+  let found = {};
+  try {
+    found = await api('/api/bodies', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify([...batch.values()])});
+  } catch {}
+  for (const {id64, items} of batch.values()) for (const i of items) bodies.set(bodyKey(id64, i), found[id64]?.[i] ?? null);
+  document.querySelectorAll('.bodies').forEach(n => { if (batch.has(n.wants.id64)) n.redraw(); });
+  lookingUp = false;
+  lookUpBodies();
+}
+
+/** What to show while bodies aren't known: a button, or a note that it's in hand. */
+function bodyStatus(id64, items) {
+  const keys = items.map(i => bodyKey(id64, i)), failed = keys.some(k => bodies.get(k) === null);
+  const button = el('button', {type: 'button', className: 'pill find', onclick: e => {
+    const cell = e.target.closest('.bodies');
+    keys.forEach(k => { if (bodies.get(k) === null) bodies.delete(k); asked.add(k); });
+    cell.redraw();
+    lookUpBodies();
+  }}, icon('search'), failed ? 'Try again' : items.length > 1 ? 'Find bodies' : 'Find body');
+  return failed ? [el('span', {className: 'quiet', textContent: 'Couldn’t check '}), button] : [button];
+}
+
+function bodyTag(b) {
+  const facts = [b.ls != null && `${Math.round(b.ls).toLocaleString('en-GB')} ls`, b.g != null && `${b.g.toFixed(2)} g`].filter(Boolean);
+  return el('span', {className: 'body', title: 'Body, distance from the arrival star, gravity'}, el('b', {textContent: b.body}), facts.length ? ' ' + facts.join(', ') : '');
+}
+
+const isQueued = (id64, items, auto) => auto || items.every(i => bodies.has(bodyKey(id64, i)) || asked.has(bodyKey(id64, i)));
+const byArrival = (a, b) => (a.ls ?? Infinity) - (b.ls ?? Infinity);
+
+/** One item: every body it's on, nearest to the arrival star first. */
+function drawBodies(id64, item, auto) {
+  const found = bodies.get(bodyKey(id64, item));
+  if (!found) return found === undefined && isQueued(id64, [item], auto) ? [el('span', {className: 'quiet', textContent: 'Looking up…'})] : bodyStatus(id64, [item]);
+  if (!found.length) return [el('span', {className: 'quiet', textContent: 'Not recorded'})];
+  return [...found].sort(byArrival).map(bodyTag);
+}
+
+/** Several items: grouped by body, using as few bodies as possible. */
+function drawGroups(id64, items, nameTag, auto) {
+  const list = names => names.flatMap((n, k) => [k ? ', ' : '', nameTag(n)]);
+  const known = items.map(i => bodies.get(bodyKey(id64, i)));
+  if (known.some(b => !b)) return [el('div', {}, ...list(items)), el('div', {className: 'find-row'},
+    ...(!known.includes(null) && isQueued(id64, items, auto) ? [el('span', {className: 'quiet', textContent: 'Looking up bodies…'})] : bodyStatus(id64, items)))];
+  const places = new Map();
+  for (const i of items) for (const b of bodies.get(bodyKey(id64, i))) {
+    if (!places.has(b.body)) places.set(b.body, {...b, items: []});
+    places.get(b.body).items.push(i);
+  }
+  const left = new Set(items), rows = [];
+  while (true) {
+    const options = [...places.values()].map(p => ({...p, items: p.items.filter(i => left.has(i))})).filter(p => p.items.length);
+    if (!options.length) break;
+    const pick = options.sort((a, b) => b.items.length - a.items.length || byArrival(a, b))[0];
+    pick.items.forEach(i => left.delete(i));
+    rows.push(pick);
+  }
+  const out = rows.sort(byArrival).map(p => el('div', {className: 'group'}, bodyTag(p), el('span', {}, ...p.items.flatMap((i, k) => {
+    const others = bodies.get(bodyKey(id64, i)).map(b => b.body).filter(b => b !== p.body);
+    return [k ? ', ' : '', nameTag(i), others.length ? el('span', {className: 'quiet', textContent: ` (also on ${others.join(', ')})`}) : ''];
+  }))));
+  if (left.size) out.push(el('div', {className: 'group'}, el('span', {className: 'body quiet', textContent: 'Body not recorded'}), el('span', {}, ...list([...left]))));
+  return out;
+}
+
+const distanceCell = d => el('td', {className: 'num' + (d < 0.01 ? ' here' : ''), textContent: d < 0.01 ? 'You are here' : ly(d)});
+
+const COLUMNS = {
+  items: [['name', 'Missing item'], ['system', 'Nearest reported system'], ['distance', 'Distance (ly)', 'num'], [null, 'Body'], ['reward', 'Value (cr)', 'num'], [null, '']],
+  stops: [['system', 'System'], ['distance', 'Distance (ly)', 'num'], ['count', 'Missing items', 'num'], [null, 'What’s there'], [null, '']],
+  route: [[null, 'Done'], [null, 'Stop'], [null, 'Leg (ly)', 'num'], [null, 'Jumps', 'num'], [null, 'Missing items to scan'], [null, '']],
+};
+
+function visible() {
+  const words = $('search').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const genus = $('genus').value, max = radius();
+  const hit = (text, w) => w.every(x => text.toLowerCase().includes(x));
+  const genusWords = genus ? [genus.toLowerCase()] : [];
+  let rows = view === 'items'
+    ? data.rows.filter(r => (!genus || r.genus === genus) && r.distance <= max && hit(`${r.name} ${r.system}`, words))
+    : data.stops.map(s => ({...s, count: s.items.length}))
+        .filter(s => s.distance <= max && s.items.some(i => hit(`${i} ${s.system}`, [...words, ...genusWords])));
+  const [key, dir] = sort[view];
+  return rows.sort((a, b) => dir * (typeof a[key] === 'string' ? a[key].localeCompare(b[key]) : a[key] - b[key]) || a.distance - b.distance);
+}
+
+function render() {
+  const [key, dir] = sort[view];
+  $('table').tHead.replaceChildren(el('tr', {}, ...COLUMNS[view].map(([k, label, cls = '']) => {
+    const th = el('th', {className: cls});
+    if (k) {
+      if (k === key) th.ariaSort = dir > 0 ? 'ascending' : 'descending';
+      th.append(el('button', {textContent: label + (k === key ? (dir > 0 ? ' ▲' : ' ▼') : ''),
+        onclick: () => { sort[view] = [k, k === key ? -dir : (k === 'count' || k === 'reward' ? -1 : 1)]; render(); }}));
+    } else th.append(el('button', {textContent: label, disabled: true}));
+    return th;
+  })));
+
+  scheduleLookup();
+  $('route-form').hidden = view !== 'route';
+  document.querySelectorAll('.lists').forEach(l => l.hidden = view === 'route');
+  if (view === 'route') return renderRoute();
+  $('table').hidden = false;
+
+  const rows = visible(), body = [];
+  for (const [n, r] of rows.entries()) {
+    const auto = n < AUTO_ROWS;
+    if (view === 'items') {
+      body.push(el('tr', {},
+        el('td', {}, el('button', {className: 'link', textContent: r.name, title: 'Show other nearby locations', ariaExpanded: String(open === r.id), onclick: () => toggle(r.id)})),
+        el('td', {textContent: r.system}), distanceCell(r.distance),
+        bodyCell(el('td', {className: 'bodies'}), r.id64, r.system, [r.name], () => drawBodies(r.id64, r.name, auto), auto),
+        el('td', {className: 'num', textContent: r.reward ? r.reward.toLocaleString('en-GB') : '–'}),
+        el('td', {className: 'links'}, ...systemLinks(r))));
+      if (open === r.id) body.push(el('tr', {className: 'more'}, el('td', {colSpan: 6, id: 'more', textContent: 'Loading…'})));
+    } else {
+      body.push(el('tr', {}, el('td', {textContent: r.system}), distanceCell(r.distance),
+        el('td', {className: 'num', textContent: r.count}), bodyCell(el('td', {className: 'names bodies'}), r.id64, r.system, r.items, () => drawGroups(r.id64, r.items, n => el('span', {textContent: n}), auto), auto),
+        el('td', {className: 'links'}, ...systemLinks(r))));
+    }
+  }
+  $('table').tBodies[0].replaceChildren(...body);
+  if ($('more')) showMore();
+
+  if (view === 'items') {
+    $('summary').textContent = data.rows.length
+      ? `${rows.length} of ${data.rows.length} missing items reported within ${radiusText()}. Click an item for other places to find it.`
+      : !data.progress || data.progress.pending ? 'Looking for items in range…'
+      : `Nothing you're missing is listed within ${radiusText()}. Try a bigger distance.`;
+    if (data.total) $('tally').textContent = `CMDR ${ship.commander} · ${data.found} of ${data.total} biologicals scanned` + (region() ? ` in ${regionName()}` : '');
+  } else {
+    $('summary').textContent = rows.length
+      ? `${rows.length}${data.stops.length === 200 ? '+' : ''} systems within ${radiusText()} have two or more items you're missing.`
+      : `No system within ${radiusText()} has two or more items you're missing. Try a bigger distance.`;
+  }
+  const none = view === 'items' ? data.elsewhere || [] : [];
+  $('elsewhere').hidden = !none.length;
+  $('elsewhere').firstChild.textContent = `${none.length} missing items have no reported location within this distance` + (region() ? ' in this region' : '');
+  $('elsewhere').lastChild.textContent = none.join(', ');
+}
+
+const regionName = () => $('region').querySelector(`optgroup option[value="${region()}"]`)?.textContent || 'this region';
+
+// --- Route ---
+const itemsLeft = s => s.items.filter(i => !scanned.has(i.id)).length;
+// A tick you set yourself wins; otherwise a stop is done once it's all scanned, or you've been and gone
+const isDone = s => s.ticked ?? (itemsLeft(s) === 0 || !!(s.arrived && ship?.system !== s.system));
+const keepRoute = () => save('route', JSON.stringify(route));
+const apart = (a, b) => Math.hypot(...a.map((v, k) => v - b[k]));
+const jumps = d => !ship?.jump_range ? '–' : d < 0.01 ? '0' : '≥ ' + Math.ceil(d / ship.jump_range);
+
+function noteArrival() {
+  const stop = route?.stops.find(s => s.system === ship?.system);
+  if (stop && !stop.arrived) { stop.arrived = true; keepRoute(); }
+}
+
+function routeItems(s, auto) {
+  const got = new Set(s.items.filter(i => scanned.has(i.id)).map(i => i.name)), names = s.items.map(i => i.name);
+  return bodyCell(el('td', {className: 'names bodies'}), s.id64, s.system, names,
+    () => drawGroups(s.id64, names, n => el('span', {textContent: n, className: got.has(n) ? 'got' : ''}), auto), auto);
+}
+
+function renderRoute() {
+  $('elsewhere').hidden = true;
+  $('table').hidden = !route;
+  if (!route) { $('summary').textContent = 'Choose a destination and how far you’re willing to stray from a straight line. A bigger allowance picks up more items.'; return; }
+
+  const next = route.stops.find(s => !isDone(s));
+  const soon = new Set(route.stops.filter(s => !isDone(s)).slice(0, AUTO_ROWS));
+  const body = route.stops.map((s, n) => el('tr', {className: isDone(s) ? 'done' : s === next ? 'next' : ''},
+    el('td', {}, el('input', {type: 'checkbox', checked: isDone(s), ariaLabel: `${s.system} done`, onchange: e => { s.ticked = e.target.checked; keepRoute(); render(); }})),
+    el('td', {textContent: `${n + 1}. ${s.system}`, className: ship?.system === s.system ? 'here' : ''}),
+    el('td', {className: 'num', textContent: ly(s.leg)}), el('td', {className: 'num', textContent: jumps(s.leg)}),
+    routeItems(s, soon.has(s)),
+    el('td', {className: 'links'}, ...systemLinks(s))));
+  body.push(el('tr', {className: next ? '' : 'next'}, el('td'), el('td', {textContent: `${route.dest.system} (destination)`}),
+    el('td', {className: 'num', textContent: ly(route.last_leg)}), el('td', {className: 'num', textContent: jumps(route.last_leg)}), el('td'),
+    el('td', {className: 'links'}, ...systemLinks(route.dest))));
+  $('table').tBodies[0].replaceChildren(...body);
+
+  const items = route.stops.reduce((n, s) => n + s.items.length, 0), left = route.stops.reduce((n, s) => n + itemsLeft(s), 0);
+  const extra = 100 * (route.length / route.direct - 1);
+  const target = next || route.dest;
+  $('summary').replaceChildren(
+    `${route.from} to ${route.dest.system}${route.genus ? `, ${route.genus} only` : ''}: ${ly(route.length)} ly, ${extra.toFixed(1)}% longer than the direct ${ly(route.direct)} ly. ` +
+    `${route.stops.length} stop${route.stops.length === 1 ? '' : 's'} for ${items} missing item${items === 1 ? '' : 's'}${left < items ? `, ${items - left} scanned so far` : ''}.`,
+    el('br'),
+    route.stops.length ? `Next: ${target.system}${ship?.pos ? `, ${ly(apart(ship.pos, target.pos))} ly from your ship` : ''}  ` : 'Nothing you’re missing fits within that allowance. Try a higher percentage.  ',
+    ...(route.stops.length ? [copyButton(target.system)] : []));
+}
+
+async function plot() {
+  if (!place()?.pos) return showError(new Error('Your position isn’t known yet.'));
+  const from = place().system, genus = $('genus').value;
+  $('plot').disabled = true; $('plot').textContent = 'Plotting…';
+  try {
+    const query = params({dest: $('dest').value, percent: $('percent').value, max_stops: $('max-stops').value, genus});
+    let r;
+    while (!(r = await api('/api/route?' + query)).stops) {  // only the files this route needs are downloaded first
+      showProgress(r.progress);
+      await new Promise(done => setTimeout(done, 1500));
+    }
+    const {progress, ...plan} = r;
+    route = {...plan, from, genus};
+    showError(); noteArrival(); keepRoute(); await load();
+    if (progress.failed && view === 'route') showProgress(progress);
+  } catch (e) { showError(e); }
+  $('plot').disabled = false; $('plot').textContent = 'Plot route';
+}
+
+$('route-form').onsubmit = e => { e.preventDefault(); for (const k of ['dest', 'percent', 'max-stops']) save(k, $(k).value); plot(); };
+$('percent-slider').oninput = () => { $('percent').value = $('percent-slider').value; };
+$('percent').oninput = () => { $('percent-slider').value = $('percent').value; };
+$('dest').value = saved('dest', '');
+$('percent').value = $('percent-slider').value = saved('percent', '5');
+$('max-stops').value = saved('max-stops', '');
+try { route = JSON.parse(saved('route', 'null')); } catch {}
+
+function toggle(id) { open = open === id ? null : id; render(); }
+
+async function showMore() {
+  const id = open, cell = $('more'), name = data.rows.find(r => r.id === id).name;
+  try {
+    const {places} = await api(`/api/item/${id}?` + params());
+    if (!cell.isConnected) return;
+    cell.replaceChildren(el('ol', {}, ...places.map(p => el('li', {}, `${p.system}, ${ly(p.distance)} ly  `, bodyCell(el('span', {className: 'bodies'}), p.id64, p.system, [name], () => drawBodies(p.id64, name, false), false), ' ', ...systemLinks(p)))));
+  } catch (e) { cell.textContent = e.message; }
+}
+
+function showPlace() {
+  if (document.activeElement !== $('system')) $('system').value = place()?.system || '';
+  $('follow').hidden = !manual;
+}
+
+// --- The map of where items have been reported ---
+function mapAge(made) {
+  if (!made) return 'Map not downloaded yet';
+  const midnight = t => new Date(t).setHours(0, 0, 0, 0);
+  const days = Math.max(Math.round((midnight(Date.now()) - midnight(made * 1000)) / 864e5), 0);
+  return 'Map refreshed ' + (days === 0 ? 'today' : days === 1 ? '1 day ago' : `${days} days ago`);
+}
+function showMap(m) {
+  $('map-refresh').disabled = m.running;
+  $('map-age').textContent = m.running ? `Refreshing map: ${m.done} of ${m.total || '…'}` : (m.error ? 'Refresh failed. ' : '') + mapAge(m.made);
+  $('map-age').title = m.error || (m.made ? new Date(m.made * 1000).toLocaleString('en-GB') : '');
+}
+$('map-refresh').onclick = async () => {
+  try { showMap(await api('/api/map/refresh', {method: 'POST'})); poll(); } catch (e) { showError(e); }
+};
+
+let pollTimer = null;
+async function poll() {
+  let wait = 5000;
+  try {
+    const s = await api('/api/state');
+    ship = s;
+    showMap(s.map);
+    if (s.map.running) wait = 1000;
+    noteArrival();
+    const now = JSON.stringify([manual ? 0 : s.system, s.found, s.map.made]);
+    if (now !== lastShip) { lastShip = now; showPlace(); if (place()?.pos) load(); else showError(new Error('Your current system isn’t in the recent journals. Type a system name.'), 'load'); }
+  } catch (e) { showError(e, 'load'); lastShip = ''; }
+  clearTimeout(pollTimer);
+  pollTimer = setTimeout(poll, wait);
+}
+
+$('where').onsubmit = async e => {
+  e.preventDefault();
+  try { manual = await api('/api/system?q=' + encodeURIComponent($('system').value)); document.activeElement.blur(); showError(); showPlace(); load(); }
+  catch (err) { showError(err); }
+};
+$('follow').onclick = () => { manual = null; showError(); showPlace(); load(); };
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
+  view = b.dataset.view;
+  document.querySelectorAll('[data-view]').forEach(o => o.ariaPressed = String(o === b));
+  render(); load();
+});
+$('region').onchange = () => { save('region', $('region').value); open = null; load(); };
+$('genus').onchange = render;
+$('search').oninput = render;
+let wait;
+function radiusChanged(delay) { save('radius', $('radius').value); render(); clearTimeout(wait); wait = setTimeout(load, delay); }
+$('radius').oninput = () => { $('radius-slider').value = toSlider(radius()); radiusChanged(700); };
+// Dragging only filters what's already here; anything more is fetched once you let go
+$('radius-slider').oninput = () => { $('radius').value = fromSlider(+$('radius-slider').value); render(); };
+$('radius-slider').onchange = () => radiusChanged(0);
+$('refresh').onclick = async () => { try { await api('/api/refresh?' + params(), {method: 'POST'}); bodies.clear(); asked.clear(); load(); if (view === 'route') toast('Press Plot route to use the latest locations', 4000); } catch (e) { showError(e); } };
+
+$('region').value = saved('region', '0');
+$('radius').value = saved('radius', '') || DEFAULT_RADIUS;
+$('radius-slider').value = toSlider(radius());
+poll();
