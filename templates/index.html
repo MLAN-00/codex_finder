@@ -1,7 +1,7 @@
 {% macro coffee() %}{% if about.KOFI %}<a class="pill coffee" href="https://ko-fi.com/{{ about.KOFI }}" target="_blank" rel="noopener" title="{{ t('coffee_title') }}">{{ t('coffee') }}</a>{% endif %}{% endmacro -%}
 {% macro link(url, text) %}<a href="{{ url }}" target="_blank" rel="noopener">{{ text }}</a>{% endmacro -%}
 <!doctype html>
-<html lang="{{ start.code }}">
+<html lang="{{ start.code }}" data-theme="{{ theme }}"{% if colours %} style="{% for k, v in colours.items() %}--{{ k }}:{{ v }};{% endfor %}"{% endif %}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -107,6 +107,21 @@
   <select id="language"><option value="">{{ t('language_auto') }}</option>
     {% for code, name in languages.items() %}<option value="{{ code }}" lang="{{ code }}">{{ name }}</option>{% endfor %}
   </select>
+  <h3><label for="theme">{{ t('theme') }}</label></h3>
+  <select id="theme">
+    {% for name in ('system', 'light', 'dark', 'elite') %}<option value="{{ name }}">{{ t('theme_' + name) }}</option>{% endfor %}
+  </select>
+  <div id="hud-options" hidden>
+    <label>{{ t('hud') }} <select id="hud">
+      {% for name in ('game', 'standard', 'own') %}<option value="{{ name }}">{{ t('hud_' + name) }}</option>{% endfor %}
+    </select></label>
+    <p id="hud-none" class="quiet" hidden>{{ t('hud_none') }}</p>
+    <div id="hud-own" hidden>
+      <form id="set-hud"><input aria-label="{{ t('hud_paste') }}" placeholder="{{ t('hud_paste') }}" spellcheck="false" autocomplete="off" required>
+        <button>{{ t('hud_use') }}</button></form>
+      <p class="quiet">{{ t('hud_help', link=link("https://arkku.com/elite/hud_editor/", "HUD colour theme editor")) }}</p>
+    </div>
+  </div>
   <h3>{{ t('journals') }}</h3>
   <p class="quiet">{{ t('journals_help') }}</p>
   <ul id="journal-list"></ul>

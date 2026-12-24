@@ -481,6 +481,7 @@ function showSettings(s) {
   $('srvsurvey-found').textContent = s.srvsurvey ? t('srvsurvey_using', {folder: s.srvsurvey}) : t('srvsurvey_none');
   $('set-srvsurvey').querySelector('input').value = s.srvsurvey_chosen;
   $('language').value = s.language;
+  showTheme(s);
   $('check-updates').checked = s.check_updates === 'on';
   $('data-folder').textContent = s.data;
 }
@@ -496,6 +497,28 @@ async function openSettings() {
 $('open-settings').onclick = openSettings;
 document.querySelectorAll('.open-logs').forEach(b => b.onclick = () => post('/api/logs', {}).catch(showError));
 $('check-updates').onchange = e => changeSettings({check_updates: e.target.checked ? 'on' : 'off'});
+function showTheme(s) {
+  const page = document.documentElement, own = !['game', 'standard'].includes(s.hud);
+  page.dataset.theme = $('theme').value = s.theme;
+  page.removeAttribute('style');
+  for (const [name, colour] of Object.entries(s.colours)) page.style.setProperty('--' + name, colour);
+  $('hud-options').hidden = s.theme !== 'elite';
+  $('hud').value = own ? 'own' : s.hud;
+  $('hud-own').hidden = !own;
+  $('hud-none').hidden = s.hud !== 'game' || s.hud_in_game;
+  $('set-hud').querySelector('input').value = own ? s.hud : '';
+}
+$('theme').onchange = e => changeSettings({theme: e.target.value});
+$('hud').onchange = e => {
+  if (e.target.value !== 'own') return changeSettings({hud: e.target.value});
+  $('hud-own').hidden = false; $('hud-none').hidden = true;   // nothing changes until a theme is pasted
+  $('set-hud').querySelector('input').focus();
+};
+$('set-hud').onsubmit = e => { e.preventDefault(); changeSettings({hud: e.target.querySelector('input').value}); };
+// The page follows Windows by itself. This puts the title bar right afterwards.
+matchMedia('(prefers-color-scheme: dark)').onchange = () => setTimeout(async () => {
+  try { await post('/api/settings', {theme: document.documentElement.dataset.theme}); } catch {}
+}, 500);
 $('language').onchange = async e => {
   if (!await changeSettings({language: e.target.value})) return;
   clearTimeout(sendTimer);

@@ -11,6 +11,7 @@ A free Windows app for Elite Dangerous explorers. It lists every biological you 
 - **Route:** plan a trip that picks up missing biologicals along the way
 - Updates by itself as you jump and scan
 - Works with several commanders
+- Light, dark and Elite Dangerous themes
 - In English, French, German, Spanish, Russian and Brazilian Portuguese
 
 ## Install
@@ -35,6 +36,10 @@ You need 64-bit Windows 10 or 11.
 
 **Get the latest reports.** **Update locations** fetches the newest reports for the items you're looking at. They also renew every 7 days. **Refresh map** checks for items reported in new areas, and happens by itself once a day while the app is open.
 
+**Change the theme.** **Settings > Theme** has System, Light, Dark and Elite Dangerous. The Elite theme uses your own HUD colours if you've changed them in the game. You can also paste a theme link from the [HUD colour theme editor](https://arkku.com/elite/hud_editor/).
+
+![Codex Finder in the Elite Dangerous theme](docs/screenshot-elite.png)
+
 **Change the language.** It follows the language you play the game in. To choose another, use **Settings > Language**.
 
 ## Questions
@@ -56,6 +61,7 @@ You need 64-bit Windows 10 or 11.
 ## Privacy
 
 - Your journals are read on your PC and never uploaded. They're never changed.
+- For the Elite theme, it also reads the game's HUD colour file. That's never changed either.
 - To look things up, the app sends system names and system ID numbers to Canonn and Spansh. These can include where you are or where you're going. It doesn't send your commander name or account ID.
 - It asks GitHub once a day whether there's a new version. You can turn this off in **Settings**.
 - There are no adverts, accounts or tracking.
@@ -72,6 +78,7 @@ Codex Finder is free, and every feature always will be. If it's been useful, you
 - [SrvSurvey](https://github.com/njthomson/SrvSurvey) by CMDR Grinning2001 for optional extra scan records
 - [EliteDangerousRegionMap](https://github.com/klightspeed/EliteDangerousRegionMap) by Ben Peddell for the galactic region map
 - [Elite Dangerous Almanac](https://github.com/Elite-Dangerous-Almanac/Almanac-Core) for the game's region names in other languages
+- Kimmo Kulovesi's [HUD colour theme editor](https://arkku.com/elite/hud_editor/), whose theme links the app can read
 
 ## Licence
 

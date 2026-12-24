@@ -21,6 +21,7 @@ import nearby
 import planner
 import progress
 import regions
+import themes
 import updates
 from journal import JournalWatcher
 from language import t
@@ -125,6 +126,7 @@ def index():
     names = [{"id": i, "name": language.region(i, n)} for i, n in enumerate(regions.NAMES) if n]
     licence = (HERE / "LICENSE").read_text("utf-8")
     return render_template("index.html", regions=names, about=config, licence=licence, t=language.html, languages=language.NAMES,
+                           theme=themes.chosen(), colours=themes.custom(),
                            start={"token": TOKEN, "saved": page_choices(), **language.details(code)})
 
 
@@ -254,7 +256,8 @@ def settings_details():
                          for d, source in config.journal_dirs()],
             "srvsurvey": str(survey) if survey else None, "srvsurvey_chosen": config.settings()["srvsurvey_dir"],
             "check_updates": config.settings()["check_updates"],
-            "language": config.settings()["language"], "data": str(config.DATA_DIR)}
+            "language": config.settings()["language"], "data": str(config.DATA_DIR), "theme": themes.chosen(),
+            "hud": config.settings()["hud"], "colours": themes.custom(), "hud_in_game": themes.from_game() is not None}
 
 
 @app.get("/api/settings")
@@ -264,7 +267,7 @@ def get_settings():
 
 @app.post("/api/settings")
 def change_settings():
-    """Takes any of {commander, add_journals, remove_journals, srvsurvey_dir, check_updates, language}."""
+    """Takes any of {commander, add_journals, remove_journals, srvsurvey_dir, check_updates, language, theme, hud}."""
     d = request.get_json()
     if not isinstance(d, dict) or not all(isinstance(v, str) for v in d.values()):
         raise UserError("error_settings")
@@ -276,6 +279,14 @@ def change_settings():
         config.change_settings(check_updates=d["check_updates"])
     if d.get("language") in ("", *language.NAMES):
         config.change_settings(language=d["language"])
+    if d.get("hud"):
+        numbers = None if d["hud"] in ("game", "standard") else themes.parse(d["hud"])
+        if numbers is None and d["hud"] not in ("game", "standard"):
+            raise UserError("error_hud")
+        config.change_settings(hud=" ".join(f"{n:g}" for n in numbers) if numbers else d["hud"])
+    if d.get("theme") in themes.THEMES:
+        config.change_settings(theme=d["theme"])
+        theme_changed()
     if "add_journals" in d:
         if not config.has_journals(d["add_journals"]):
             raise UserError("error_no_journals")
@@ -288,6 +299,10 @@ def change_settings():
             raise UserError("error_srvsurvey")
         config.change_settings(srvsurvey_dir=d["srvsurvey_dir"])
     return jsonify(settings_details())
+
+
+def theme_changed():
+    """The Windows app replaces this, to match its title bar."""
 
 
 def choose_folder(title):

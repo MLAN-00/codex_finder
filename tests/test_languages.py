@@ -116,10 +116,10 @@ class ChoiceTests(unittest.TestCase):
 
     def test_page_and_errors_follow_the_setting(self):
         page = self.client.get("/").get_data(as_text=True)
-        self.assertIn('<html lang="es">', page)
+        self.assertIn('<html lang="es"', page)
         self.assertEqual("de", self.client.post("/api/settings", json={"language": "de"}).get_json()["language"])
         page = self.client.get("/").get_data(as_text=True)
-        self.assertIn('<html lang="de">', page)
+        self.assertIn('<html lang="de"', page)
         self.assertIn("Galaktisches Zentrum", page)
         self.assertIn('<a href="https://canonn.science"', page)
         self.assertIn('<span id="data-folder"></span>', page)

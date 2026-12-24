@@ -125,6 +125,7 @@ def main():
     from werkzeug.serving import make_server
 
     import app
+    import themes
     import updates
     # Give the taskbar our own icon rather than Python's
     ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(f"{config.DEVELOPER}.CodexFinder")
@@ -134,20 +135,27 @@ def main():
     updates.keep_checking()
 
     window = webview.create_window(TITLE, f"http://127.0.0.1:{server.server_port}", width=1400, height=900,
-                                   min_size=(760, 500), hidden=True, background_color="#101416",
+                                   min_size=(760, 500), hidden=True, background_color=themes.background(),
                                    text_select=True, zoomable=True)
 
     def choose_folder(title):
         chosen = window.create_file_dialog(webview.FileDialog.FOLDER)
         return chosen[0] if chosen else ""
 
-    app.choose_folder = choose_folder
     handle = lambda: window.native.Handle.ToInt64()
+
+    def colour_title_bar():
+        dark = ctypes.c_int(themes.is_dark())
+        ctypes.windll.dwmapi.DwmSetWindowAttribute(wintypes.HWND(handle()), 20, ctypes.byref(dark), 4)
+
+    app.choose_folder = choose_folder
+    app.theme_changed = colour_title_bar
 
     def opened():
         window.events.loaded.wait(15)  # avoids showing an empty window first
         try:
             restore_placement(handle())
+            colour_title_bar()
         except Exception:
             log.exception("Couldn't restore the window's position")
         window.show()

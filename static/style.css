@@ -1,4 +1,28 @@
-:root { --bg:#101416; --panel:#192023; --line:#2b363a; --text:#e4e9e8; --dim:#94a3a3; --accent:#ff9a3c; --good:#6fd6a4; }
+/* Every colour is set here, as light-dark(light, dark), and named by what it's for. themes.py reads these too. */
+:root {
+  color-scheme:light dark;
+  --bg:light-dark(#f3f5f5,#101416); --panel:light-dark(#ffffff,#192023); --line:light-dark(#c5cfcf,#2b363a);
+  --text:light-dark(#1a2122,#e4e9e8); --dim:light-dark(#414e4f,#94a3a3);
+  --accent:light-dark(#a34a08,#ff9a3c); --on-accent:light-dark(#ffffff,#1b1208);
+  --good:light-dark(#08694a,#6fd6a4); --on-good:light-dark(#ffffff,#0c1a14); --good-line:light-dark(#9fd0bb,#2f5a48); --good-bg:light-dark(#e8f5ef,#14231d);
+  --info:light-dark(#1f5f9e,#8fc1f5); --info-line:light-dark(#a9c7e6,#2f4a66); --info-bg:light-dark(#e9f2fb,#142029);
+  --error:light-dark(#b3261e,#ff8a7a); --error-line:light-dark(#c2452f,#a94b3c); --error-bg:light-dark(#fdecea,#2c1a17);
+  --next-bg:light-dark(#fdf0e0,#2a2115); --bar:light-dark(#fbd9b0,#5a3a18); --label:light-dark(#e6ebeb,#26302f);
+  --find-line:light-dark(#e0b98a,#5a3f20); --open-row:light-dark(#e9eded,#141a1c); --shade:light-dark(#0006,#000a);
+}
+[data-theme=light] { color-scheme:light }
+[data-theme=dark] { color-scheme:dark }
+[data-theme=elite] {
+  color-scheme:dark;
+  --bg:#0a0603; --panel:#170d06; --line:#6b3406;
+  --text:#ffcda3; --dim:#d98d50;
+  --accent:#ff7100; --on-accent:#140800;
+  --good:#5fd0f5; --on-good:#02161e; --good-line:#1d5a70; --good-bg:#07191f;
+  --info:#ffc34d; --info-line:#6e4f14; --info-bg:#1c1405;
+  --error:#ff8a7a; --error-line:#d0402b; --error-bg:#2c0f0a;
+  --next-bg:#331a06; --bar:#6b3406; --label:#26150a;
+  --find-line:#8a4408; --open-row:#120a05; --shade:#000b;
+}
 * { box-sizing:border-box }
 /* The page fills the window and only #scroller scrolls. In a very short window the page can scroll too. */
 body { display:flex; flex-direction:column; height:100vh; margin:0 auto; max-width:1440px; padding:24px 24px 12px; background:var(--bg); color:var(--text); font:15px/1.5 "Segoe UI",system-ui,sans-serif }
@@ -7,11 +31,11 @@ h1 { margin:0; font-size:26px; font-weight:600 }
 p { margin:0 }
 .quiet,#srvsurvey-found { overflow-wrap:anywhere }
 dialog { width:min(680px,92vw); padding:24px; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:10px }
-dialog::backdrop { background:#000a }
+dialog::backdrop { background:var(--shade) }
 dialog h2 { margin:0; font-size:20px; font-weight:600 } dialog h3 { margin:20px 0 4px; font-size:15px; font-weight:600 }
 dialog form { margin-top:8px } dialog form input { flex:1; min-width:0 } dialog input,dialog button { background:var(--bg) }
 dialog ul { margin:8px 0; padding:0; list-style:none } dialog li { display:flex; gap:10px; align-items:center; justify-content:space-between; padding:4px 0; overflow-wrap:anywhere }
-dialog label + p { margin-top:14px } #close-settings { margin-top:18px } #settings-error { color:#ff8a7a }
+dialog label + p { margin-top:14px } #close-settings { margin-top:18px } #settings-error { color:var(--error) }
 #map { display:flex; gap:8px; align-items:center }
 #tally,#summary,#map-age,footer,label { color:var(--dim) }
 form,label { display:flex; gap:8px; align-items:center }
@@ -24,19 +48,19 @@ button { cursor:pointer } button:hover { border-color:var(--accent) }
 .tabs { display:flex }
 .tabs button { border-radius:0; margin-left:-1px }
 .tabs button:first-child { border-radius:6px 0 0 6px } .tabs button:last-child { border-radius:0 6px 6px 0 }
-.tabs [aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:#1b1208; font-weight:600 }
+.tabs [aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:600 }
 [hidden] { display:none !important }
 #route-form { flex-wrap:wrap; gap:12px 18px; padding:14px; margin-bottom:14px; background:var(--panel); border:1px solid var(--line); border-radius:6px }
 #route-form input,#route-form button { background:var(--bg) } #dest { width:220px } #percent { width:92px } #max-stops { width:125px }
 #percent-slider,#radius-slider { width:150px; padding:0; accent-color:var(--accent) }
-#route-form #plot { background:var(--accent); border-color:var(--accent); color:#1b1208; font-weight:600 } #plot:disabled { opacity:.6; cursor:wait }
+#route-form #plot { background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:600 } #plot:disabled { opacity:.6; cursor:wait }
 input[type=checkbox] { width:17px; height:17px; accent-color:var(--good); margin:3px 0 0 }
-tr.done td { opacity:.45 } tr.next td { background:#2a2115 } tr.next td:first-child { box-shadow:inset 3px 0 var(--accent) }
+tr.done td { opacity:.45 } tr.next td { background:var(--next-bg) } tr.next td:first-child { box-shadow:inset 3px 0 var(--accent) }
 .got { text-decoration:line-through; opacity:.6 }
 #progress { position:relative; margin-top:18px; background:var(--panel); border-radius:6px; overflow:hidden }
-#bar { position:absolute; inset:0 auto 0 0; width:0; background:#5a3a18; transition:width .4s }
+#bar { position:absolute; inset:0 auto 0 0; width:0; background:var(--bar); transition:width .4s }
 #progress-text { position:relative; display:block; padding:6px 12px }
-#error { margin-top:16px; padding:10px 14px; border:1px solid #a94b3c; border-radius:6px; background:#2c1a17 }
+#error { margin-top:16px; padding:10px 14px; border:1px solid var(--error-line); border-radius:6px; background:var(--error-bg) }
 body > * { flex:none }
 body > main { flex:1 0 0; display:flex; flex-direction:column; min-height:220px }
 #scroller { flex:1; min-height:0; margin-top:10px; overflow:auto; scrollbar-color:var(--line) transparent }
@@ -52,14 +76,14 @@ tbody tr:hover { background:var(--panel) }
 a { color:var(--accent); text-decoration:none } a:hover { text-decoration:underline }
 .pill { display:inline-flex; align-items:center; gap:5px; margin-left:6px; padding:2px 10px 2px 8px; border:1px solid var(--line); border-radius:999px; background:var(--panel); color:var(--text); font-size:13px; line-height:20px; vertical-align:middle; white-space:nowrap }
 .pill:hover { border-color:currentColor; text-decoration:none }
-.pill.canonn { color:var(--good); border-color:#2f5a48; background:#14231d } .pill.spansh { color:#8fc1f5; border-color:#2f4a66; background:#142029 }
+.pill.canonn { color:var(--good); border-color:var(--good-line); background:var(--good-bg) } .pill.spansh { color:var(--info); border-color:var(--info-line); background:var(--info-bg) }
 .icon,.icon svg { display:block; width:14px; height:14px } .icon svg { fill:none; stroke:currentColor; stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round }
-.body { display:inline-block; margin:0 6px 2px 0; padding:0 8px; border-radius:5px; background:#26302f; color:var(--dim); font-size:13px; line-height:22px; white-space:nowrap }
+.body { display:inline-block; margin:0 6px 2px 0; padding:0 8px; border-radius:5px; background:var(--label); color:var(--dim); font-size:13px; line-height:22px; white-space:nowrap }
 .body b { color:var(--accent); font-weight:600 }
 .group { display:flex; gap:4px; align-items:baseline; margin-bottom:3px } .group > :last-child { min-width:0 }
-.pill.find { margin-left:0; color:var(--accent); border-color:#5a3f20 } .find-row { margin-top:4px }
+.pill.find { margin-left:0; color:var(--accent); border-color:var(--find-line) } .find-row { margin-top:4px }
 .quiet { color:var(--dim); opacity:.8 }
-.more td { background:#141a1c; color:var(--dim) } .more ol { margin:0; padding-left:22px } .more li { margin:4px 0 }
+.more td { background:var(--open-row); color:var(--dim) } .more ol { margin:0; padding-left:22px } .more li { margin:4px 0 }
 .names { color:var(--dim) }
 details { margin-top:20px; color:var(--dim) } summary { cursor:pointer }
 footer { display:flex; flex-wrap:wrap; gap:10px 20px; align-items:center; justify-content:space-between; margin-top:10px; font-size:13px }
@@ -71,6 +95,17 @@ footer { display:flex; flex-wrap:wrap; gap:10px 20px; align-items:center; justif
 #about details { margin-top:16px } #about summary { cursor:pointer } #about pre { max-height:180px; overflow:auto; padding:10px; background:var(--bg); border-radius:6px; font-size:12px; white-space:pre-wrap }
 .maker { margin-top:16px } .maker img { border-radius:50% } .maker .pill { margin-left:0 } .maker .buttons { margin-top:4px }
 .buttons { display:flex; gap:10px; align-items:center }
-#toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:var(--good); color:#0c1a14; font-weight:600; padding:8px 16px; border-radius:6px; opacity:0; transition:opacity .2s; pointer-events:none }
+#toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:var(--good); color:var(--on-good); font-weight:600; padding:8px 16px; border-radius:6px; opacity:0; transition:opacity .2s; pointer-events:none }
 #toast.on { opacity:1 }
+#hud-options { margin-top:8px } h3 label { color:inherit } dialog { scrollbar-color:var(--line) transparent }
+/* --- Elite Dangerous: the look of the game's panels, drawn with nothing but lines and colour --- */
+[data-theme=elite] :is(button,input:not([type=range]),select,dialog,.pill,.body,#route-form,#progress,#error,#toast) { border-radius:0 }
+[data-theme=elite] :is(h1,h2,h3,.tabs button,#plot,#toast) { text-transform:uppercase; letter-spacing:.06em }
+[data-theme=elite] :is(h1,h2,h3,th) { color:var(--accent) }
+[data-theme=elite] th { box-shadow:inset 0 -2px var(--accent) }
+[data-theme=elite] header { padding-bottom:12px; border-bottom:1px solid var(--accent) }
+[data-theme=elite] footer { padding-top:10px; border-top:1px solid var(--line) }
+[data-theme=elite] :is(dialog,#route-form) { border-top:3px solid var(--accent) }
+[data-theme=elite] button:not(:disabled,.link,.pill,[aria-pressed=true],#plot):hover { background:var(--next-bg) }
+[data-theme=elite] tbody tr:hover { background:var(--next-bg) }
 @media (max-width:760px) { body { padding:14px 14px 8px } }

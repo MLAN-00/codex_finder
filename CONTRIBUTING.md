@@ -39,6 +39,7 @@ Canonn has one file per biological, covering the whole galaxy. `data/location_in
 - `regions.py`: galactic region lookup
 - `updates.py`: checks for a new version
 - `language.py`, `locales/`: the wording in each language
+- `themes.py`: matches the Elite theme to a player's HUD. Every theme's colours are at the top of `static/style.css`
 - `config.py`: version, settings and finding folders
 - `tools/`, `installer/`: for making releases
 
