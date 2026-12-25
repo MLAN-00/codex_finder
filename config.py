@@ -15,6 +15,7 @@ from pathlib import Path
 
 VERSION = "0.9.0"
 DEVELOPER = "LangForge"
+COPYRIGHT = f"2026 {DEVELOPER}"  # keep in step with LICENSE
 PROJECT_URL = "https://github.com/MLAN-00/codex_finder"
 KOFI = "langforge"  # the page name in ko-fi.com/langforge. Leave it empty to hide the coffee buttons.
 

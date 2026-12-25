@@ -84,6 +84,7 @@
   <div class="brand maker">
     <img src="/langforge.png" alt="" width="64" height="64">
     <div><p>{{ t('made_by', name=about.DEVELOPER) }}</p>
+      <p class="quiet">© {{ about.COPYRIGHT }}</p>
       {% if about.KOFI %}<p class="buttons">{{ coffee() }} <span class="quiet">{{ t('optional') }}</span></p>{% endif %}</div>
   </div>
   <h3>{{ t('thanks') }}</h3>

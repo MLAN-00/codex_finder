@@ -191,7 +191,7 @@ class ApiTests(Case):
 
     def test_about_and_coffee_button(self):
         page = lambda: self.client.get("/").get_data(as_text=True)
-        for text in (config.VERSION, config.DEVELOPER, "not affiliated with", "MIT License"):
+        for text in (config.VERSION, config.DEVELOPER, f"© {config.COPYRIGHT}", f"Copyright (c) {config.COPYRIGHT}", "not affiliated with", "MIT License"):
             self.assertIn(text, page())
         self.patch(config, "KOFI", "")
         self.assertNotIn("ko-fi.com", page())

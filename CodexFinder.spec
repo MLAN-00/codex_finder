@@ -11,7 +11,7 @@ import licences
 number = tuple(int(n) for n in config.VERSION.split(".")) + (0,)
 details = {"CompanyName": config.DEVELOPER, "ProductName": "Codex Finder", "FileDescription": "Codex Finder",
            "ProductVersion": config.VERSION, "FileVersion": config.VERSION, "OriginalFilename": "CodexFinder.exe",
-           "LegalCopyright": f"Copyright (c) 2026 {config.DEVELOPER}. MIT licence."}
+           "LegalCopyright": f"Copyright (c) {config.COPYRIGHT}. MIT licence."}
 version = v.VSVersionInfo(
     ffi=v.FixedFileInfo(filevers=number, prodvers=number),
     kids=[v.StringFileInfo([v.StringTable("080904B0", [v.StringStruct(k, t) for k, t in details.items()])]),
