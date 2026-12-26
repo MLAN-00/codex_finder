@@ -10,6 +10,7 @@ A free Windows app for Elite Dangerous explorers. It lists every codex item you 
 - **Best stops:** systems with several things you're missing
 - **Route:** plan a trip that picks up missing items along the way
 - **Seven categories:** Biology, Geology, Clouds, Anomalies, Guardian, Thargoid and Tourist. Hunt one at a time or all together
+- **Carriers:** the nearest Fleet Carriers, with their services, who can land and when they were last seen
 - Updates by itself as you jump and scan
 - Works with several commanders
 - Light, dark and Elite Dangerous themes
@@ -35,6 +36,10 @@ You need 64-bit Windows 10 or 11.
 
 **Plan a route.** On the **Route** tab, enter a destination and a detour allowance. 5% means the whole trip may be up to 5% longer than a straight line. **Max stops** is optional. The route starts from "Measuring from", and uses the "Count as missing", "Category" and "Type" choices. It stays the same as you fly, and stops tick themselves off once you've scanned everything there or moved on. Press **Plot route** again to plan afresh from where you are.
 
+**Find a Fleet Carrier.** The line above the list shows the nearest one that suits you. The **Carriers** tab lists more, and is where you choose who can land, how recently it was seen and the services you need, such as Vista Genomics.
+
+**Stop at carriers on a route.** Tick **Suggest carriers** on the Route tab. The best match for each leg, using the filters on the Carriers tab, appears between your stops, with the distance it adds. Press **Add stop** to include it. This can take the trip over your detour allowance. **Check carriers** looks up the ones you've added again, and warns you if they've moved or changed who can land. Plotting a new route removes them.
+
 **Switch commander.** If you have more than one account, a menu appears at the top. **Follow active commander** shows whoever logged in most recently. Each commander has their own position, scans and route.
 
 **Get the latest reports.** **Update locations** fetches the newest reports for the items you're looking at. They also renew every 7 days. **Refresh map** checks for items reported in new areas, and happens by itself once a day while the app is open.
@@ -55,6 +60,8 @@ You need 64-bit Windows 10 or 11.
 
 **Is there somewhere closer?** Possibly. Locations are reports from other commanders, so there may be a nearer one nobody has reported.
 
+**The carrier isn't there!** Carriers move. The app shows where another commander last reported each one, and it may have jumped since. Check the Galaxy Map before relying on one, especially if it was seen a while ago. For some carriers, nobody has recorded who can land.
+
 **What does "System-wide" mean?** Clouds and anomalies float in space, so they're listed for the system, not a body.
 
 **Where are the Thargoid ships?** Interceptors, scouts and hunters are left out, because reports of them are past encounters, not places to visit. Some Thargoid sites that are listed may be gone too.
@@ -69,7 +76,7 @@ You need 64-bit Windows 10 or 11.
 
 - Your journals are read on your PC and never uploaded. They're never changed.
 - For the Elite theme, it also reads the game's HUD colour file. That's never changed either.
-- To look things up, the app sends system names and system ID numbers to Canonn and Spansh. These can include where you are or where you're going. It doesn't send your commander name or account ID.
+- To look things up, the app sends system names and system ID numbers to Canonn and Spansh. These can include where you are or where you're going. To find carriers, it sends Spansh your position, or the place you're measuring from, when you open the app, move or change the filters. For carriers on a route, it sends points along the way. It doesn't send your commander name or account ID.
 - It asks GitHub once a day whether there's a new version. You can turn this off in **Settings**.
 - There are no adverts, accounts or tracking.
 - Settings and downloads are kept in `%LOCALAPPDATA%\LangForge\CodexFinder`.
@@ -81,7 +88,7 @@ Codex Finder is free, and every feature always will be. If it's been useful, you
 ## Thanks to
 
 - [Canonn Research](https://canonn.science), and the commanders who send them reports, for locations, bodies and the codex list
-- [Spansh](https://spansh.co.uk) for system names and positions
+- [Spansh](https://spansh.co.uk) for system names and positions, and Fleet Carriers
 - [SrvSurvey](https://github.com/njthomson/SrvSurvey) by CMDR Grinning2001 for optional extra scan records
 - [EliteDangerousRegionMap](https://github.com/klightspeed/EliteDangerousRegionMap) by Ben Peddell for the galactic region map
 - [Elite Dangerous Almanac](https://github.com/Elite-Dangerous-Almanac/Almanac-Core) for the game's region names in other languages

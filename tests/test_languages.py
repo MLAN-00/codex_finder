@@ -10,6 +10,7 @@ from unittest import mock
 os.environ.setdefault("CODEX_DATA_DIR", tempfile.mkdtemp(prefix="codex-tests-"))  # never touch real settings
 sys.path.insert(0, str(Path(__file__).parent.parent))
 import app
+import carriers
 import codex
 import config
 import language
@@ -61,6 +62,8 @@ class FileTests(unittest.TestCase):
             source = (ROOT / name).read_text("utf-8")
             asked |= set(re.findall(r"""(?:\bt|UserError)\(["']([a-z_]+)["'][,)]""", source))
         asked |= {"category_" + c.lower() for c in (*codex.CATEGORIES, "every")}  # these are put together as needed
+        asked |= {"service_" + s.lower().replace(" ", "_") for s in carriers.SERVICES}
+        asked |= {"landing_" + who for who in ("all", "friends", "squadron", "squadron_friends", "none", "unknown")}
         self.assertGreater(len(asked), 100)
         self.assertEqual(set(), asked - english)
 

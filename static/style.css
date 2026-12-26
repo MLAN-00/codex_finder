@@ -85,6 +85,13 @@ a { color:var(--accent); text-decoration:none } a:hover { text-decoration:underl
 .pill.find { margin-left:0; color:var(--accent); border-color:var(--find-line) } .find-row { margin-top:4px }
 .quiet { color:var(--dim); opacity:.8 }
 .more td { background:var(--open-row); color:var(--dim) } .more ol { margin:0; padding-left:22px } .more li { margin:4px 0 }
+#carrier-form { flex-wrap:wrap; gap:10px 18px; padding:12px 14px; margin-bottom:14px; background:var(--panel); border:1px solid var(--line); border-radius:6px }
+#carrier-form select { background:var(--bg) }
+fieldset { display:flex; flex-wrap:wrap; gap:4px 16px; align-items:center; margin:0; padding:0; border:0 } legend { float:left; margin-right:12px; color:var(--dim) }
+label > input[type=checkbox] { margin:0 }
+#nearest-carrier { margin-bottom:6px; color:var(--dim) } #nearest-carrier b { color:var(--text); font-weight:600 }
+tr.offer td { background:var(--open-row); color:var(--dim) } .warn { color:var(--accent); font-weight:600 }
+.whole { white-space:nowrap }
 .names { color:var(--dim) }
 details { margin-top:20px; color:var(--dim) } summary { cursor:pointer }
 footer { display:flex; flex-wrap:wrap; gap:10px 20px; align-items:center; justify-content:space-between; margin-top:10px; font-size:13px }
@@ -100,13 +107,13 @@ footer { display:flex; flex-wrap:wrap; gap:10px 20px; align-items:center; justif
 #toast.on { opacity:1 }
 #hud-options { margin-top:8px } h3 label { color:inherit } dialog { scrollbar-color:var(--line) transparent }
 /* --- Elite Dangerous: the look of the game's panels, drawn with nothing but lines and colour --- */
-[data-theme=elite] :is(button,input:not([type=range]),select,dialog,.pill,.body,#route-form,#progress,#error,#toast) { border-radius:0 }
+[data-theme=elite] :is(button,input:not([type=range]),select,dialog,.pill,.body,#route-form,#carrier-form,#progress,#error,#toast) { border-radius:0 }
 [data-theme=elite] :is(h1,h2,h3,.tabs button,#plot,#toast) { text-transform:uppercase; letter-spacing:.06em }
 [data-theme=elite] :is(h1,h2,h3,th) { color:var(--accent) }
 [data-theme=elite] th { box-shadow:inset 0 -2px var(--accent) }
 [data-theme=elite] header { padding-bottom:12px; border-bottom:1px solid var(--accent) }
 [data-theme=elite] footer { padding-top:10px; border-top:1px solid var(--line) }
-[data-theme=elite] :is(dialog,#route-form) { border-top:3px solid var(--accent) }
+[data-theme=elite] :is(dialog,#route-form,#carrier-form) { border-top:3px solid var(--accent) }
 [data-theme=elite] button:not(:disabled,.link,.pill,[aria-pressed=true],#plot):hover { background:var(--next-bg) }
 [data-theme=elite] tbody tr:hover { background:var(--next-bg) }
 @media (max-width:760px) { body { padding:14px 14px 8px } }

@@ -36,8 +36,9 @@
     <button data-view="items" aria-pressed="true">{{ t('tab_items') }}</button>
     <button data-view="stops" aria-pressed="false">{{ t('tab_stops') }}</button>
     <button data-view="route" aria-pressed="false">{{ t('tab_route') }}</button>
+    <button data-view="carriers" aria-pressed="false">{{ t('tab_carriers') }}</button>
   </div>
-  <label>{{ t('scope') }}
+  <label class="codex">{{ t('scope') }}
     <select id="region">
       <option value="0">{{ t('scope_never') }}</option>
       <option value="here">{{ t('scope_here') }}</option>
@@ -46,12 +47,12 @@
       </optgroup>
     </select>
   </label>
-  <label>{{ t('category') }}
+  <label class="codex">{{ t('category') }}
     <select id="category"><option value="">{{ t('all') }}</option>
       {% for c in categories %}<option value="{{ c }}">{{ t('category_' + c.lower()) }}</option>{% endfor %}
     </select>
   </label>
-  <label>{{ t('type') }} <select id="genus"><option value="">{{ t('all') }}</option></select></label>
+  <label class="codex">{{ t('type') }} <select id="genus"><option value="">{{ t('all') }}</option></select></label>
   <label class="lists">{{ t('search') }} <input id="search" type="search" placeholder="{{ t('search_hint') }}"></label>
   <label class="lists" title="{{ t('within_title') }}">{{ t('within') }}
     <input id="radius-slider" type="range" min="0" max="100" step="1" aria-label="{{ t('search_distance') }}">
@@ -67,8 +68,24 @@
     <input id="percent-slider" type="range" min="0" max="100" step="1" aria-label="{{ t('detour') }}">
     <input id="percent" type="number" min="0" max="200" step="any" required> %</label>
   <label>{{ t('max_stops') }} <input id="max-stops" type="number" min="1" max="1000" placeholder="{{ t('no_limit') }}"></label>
+  <label title="{{ t('suggest_title') }}"><input id="suggest" type="checkbox"> {{ t('suggest') }}</label>
   <button id="plot">{{ t('plot') }}</button>
 </form>
+
+<form id="carrier-form" aria-label="{{ t('carrier_filters') }}" hidden>
+  <label>{{ t('landing') }}
+    <select id="landing">
+      <option value="open">{{ t('landing_all') }}</option>
+      <option value="unknown">{{ t('landing_or_unknown') }}</option>
+      <option value="any">{{ t('landing_any') }}</option>
+    </select>
+  </label>
+  <label>{{ t('seen_within') }} <select id="seen"></select></label>
+  <fieldset id="services"><legend>{{ t('services') }}</legend>
+    {% for s in services %}<label><input type="checkbox" value="{{ s }}"> {{ t('service_' + s.lower().replace(' ', '_')) }}</label>
+    {% endfor %}</fieldset>
+</form>
+<p id="nearest-carrier" hidden></p>
 
 <main>
   <p id="summary"></p>
