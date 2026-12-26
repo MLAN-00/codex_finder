@@ -87,7 +87,7 @@ const toSlider = r => 100 * Math.log(Math.max(r, MIN_RADIUS) / MIN_RADIUS) / Mat
 
 function params(extra = {}) {
   const [x, y, z] = place().pos;
-  return new URLSearchParams({x, y, z, region: region(), radius: radius(), ...extra});
+  return new URLSearchParams({x, y, z, region: region(), radius: radius(), category: $('category').value, ...extra});
 }
 
 async function load() {
@@ -95,15 +95,21 @@ async function load() {
   if (!place()?.pos) return;
   const id = ++loadId;
   try {
+    const category = $('category').value;
     if (view === 'route') {
-      if (route) scanned = new Set((await api('/api/scanned?' + params({region: route.region_scope}))).found);
+      const d = await api('/api/overview?' + params());
+      if (id !== loadId) return;
+      Object.assign(data, d, {category});
+      fillGenus();
+      if (route) scanned = new Set((await api('/api/scanned?' + params({region: route.region_scope, category: ''}))).found);
       if (id === loadId) { showError(null, 'load'); $('progress').hidden = true; render(); }
       return;
     }
-    const d = await api(`/api/${view === 'items' ? 'missing' : 'stops'}?` + params());
+    const d = await api(view === 'items' ? '/api/missing?' + params() : '/api/stops?' + params({genus: $('genus').value}));
     if (id !== loadId) return;           // a newer request has replaced this one
     showError(null, 'load');
-    if (view === 'items') { data = {...data, ...d}; fillGenus(); } else data.stops = d.stops;
+    Object.assign(data, d, {category});
+    fillGenus();
     showProgress(d.progress);
     render();
     if (d.progress.pending) timer = setTimeout(load, 2000);
@@ -117,6 +123,8 @@ function showProgress(p) {
     ? t(p.ready < p.total ? 'fetching' : 'updating', {ready: p.ready, n: p.total})
     : t('fetch_failed', {n: p.failed, error: p.error});
 }
+
+const categoryName = c => t('category_' + (c || 'every').toLowerCase());
 
 function fillGenus() {
   const chosen = $('genus').value;
@@ -214,6 +222,7 @@ function bodyStatus(id64, items) {
 
 function bodyTag(b) {
   const facts = [b.ls != null && `${num(Math.round(b.ls))} ${t('ls')}`, b.g != null && `${num(b.g, 2)} g`].filter(Boolean);
+  if (!b.body) return el('span', {className: 'body', title: t('in_space_title'), textContent: t('in_space')});
   return el('span', {className: 'body', title: t('body_title')}, el('b', {textContent: b.body}), facts.length ? ' ' + facts.join(', ') : '');
 }
 
@@ -267,13 +276,12 @@ const toTop = () => { $('scroller').scrollTop = 0; };
 
 function visible() {
   const words = $('search').value.toLowerCase().split(/\s+/).filter(Boolean);
-  const genus = $('genus').value, max = radius();
+  const genus = $('genus').value, category = $('category').value, max = radius();
   const hit = (text, w) => w.every(x => text.toLowerCase().includes(x));
-  const genusWords = genus ? [genus.toLowerCase()] : [];
   let rows = view === 'items'
-    ? data.rows.filter(r => (!genus || r.genus === genus) && r.distance <= max && hit(`${r.name} ${shown(r.name)} ${r.system}`, words))
+    ? data.rows.filter(r => (!category || r.category === category) && (!genus || r.genus === genus) && r.distance <= max && hit(`${r.name} ${shown(r.name)} ${r.system}`, words))
     : data.stops.map(s => ({...s, count: s.items.length}))
-        .filter(s => s.distance <= max && s.items.some(i => hit(`${i} ${shown(i)} ${s.system}`, [...words, ...genusWords])));
+        .filter(s => s.distance <= max && s.items.some(i => hit(`${i} ${shown(i)} ${s.system}`, words)));
   const [key, dir] = sort[view];
   const text = key === 'name' ? r => shown(r.name) : r => r[key];
   return rows.sort((a, b) => dir * (typeof a[key] === 'string' ? byText(text(a), text(b)) : a[key] - b[key]) || a.distance - b.distance);
@@ -294,6 +302,7 @@ function render() {
   scheduleLookup();
   $('route-form').hidden = view !== 'route';
   document.querySelectorAll('.lists').forEach(l => l.hidden = view === 'route');
+  if (data.total) $('tally').textContent = t(region() ? 'tally_region' : 'tally', {name: ship.commander, category: categoryName(data.category), found: data.found, total: data.total, region: regionName()});
   if (view === 'route') return renderRoute();
   $('table').hidden = false;
 
@@ -302,7 +311,8 @@ function render() {
     const auto = n < AUTO_ROWS;
     if (view === 'items') {
       body.push(el('tr', {},
-        el('td', {}, el('button', {className: 'link', textContent: shown(r.name), title: t('other_places'), ariaExpanded: String(open === r.id), onclick: () => toggle(r.id)})),
+        el('td', {}, el('button', {className: 'link', textContent: shown(r.name), title: t('other_places'), ariaExpanded: String(open === r.id), onclick: () => toggle(r.id)}),
+          ...($('category').value ? [] : [' ', el('span', {className: 'body', textContent: categoryName(r.category)})])),
         el('td', {textContent: r.system}), distanceCell(r.distance),
         bodyCell(el('td', {className: 'bodies'}), r.id64, r.system, [r.name], () => drawBodies(r.id64, r.name, auto), auto),
         el('td', {className: 'num', textContent: r.reward ? num(r.reward) : '–'}),
@@ -322,7 +332,6 @@ function render() {
       ? t('items_shown', {shown: rows.length, n: data.rows.length, radius: radiusText()})
       : !data.progress || data.progress.pending ? t('items_looking')
       : t('items_none', {radius: radiusText()});
-    if (data.total) $('tally').textContent = t(region() ? 'tally_region' : 'tally', {name: ship.commander, found: data.found, total: data.total, region: regionName()});
   } else {
     $('summary').textContent = rows.length
       ? t('stops_shown', {n: rows.length, count: num(rows.length) + (data.stops.length === 200 ? '+' : ''), radius: radiusText()})
@@ -394,7 +403,7 @@ function renderRoute() {
   const extra = (route.length / route.direct - 1).toLocaleString(start.code, {style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1});
   const target = next || route.dest;
   $('summary').replaceChildren(
-    t(route.genus ? 'route_length_type' : 'route_length', {from: route.from, to: route.dest.system, type: shown(route.genus || ''), length: lightYears(route.length), extra, direct: lightYears(route.direct)}) + ' ' +
+    t(route.genus || route.category ? 'route_length_type' : 'route_length', {from: route.from, to: route.dest.system, type: route.genus ? shown(route.genus) : categoryName(route.category), length: lightYears(route.length), extra, direct: lightYears(route.direct)}) + ' ' +
     t(left < items ? 'route_counts_scanned' : 'route_counts', {stops: t('route_stops', {n: route.stops.length}), items: t('route_items', {n: items}), done: items - left}),
     el('br'),
     (!route.stops.length ? t('route_nothing') : ship?.pos ? t('route_next_distance', {system: target.system, distance: lightYears(apart(ship.pos, target.pos))}) : t('route_next', {system: target.system})) + '  ',
@@ -403,17 +412,17 @@ function renderRoute() {
 
 async function plot() {
   if (!place()?.pos) return showError(new Error(t('position_unknown')));
-  const from = place().system, genus = $('genus').value;
+  const from = place().system, genus = $('genus').value, category = $('category').value;
   $('plot').disabled = true; $('plot').textContent = t('plotting');
   try {
-    const query = params({dest: $('dest').value, percent: $('percent').value, max_stops: $('max-stops').value, genus});
+    const query = params({dest: $('dest').value, percent: $('percent').value, max_stops: $('max-stops').value, genus, category});
     let r;
     while (!(r = await api('/api/route?' + query)).stops) {  // only the files this route needs are downloaded first
       showProgress(r.progress);
       await new Promise(done => setTimeout(done, 1500));
     }
     const {progress, ...plan} = r;
-    route = {...plan, from, genus};
+    route = {...plan, from, genus, category};
     showError(); noteArrival(); keepRoute(); await load();
     if (progress.failed && view === 'route') showProgress(progress);
   } catch (e) { showError(e); }
@@ -583,7 +592,13 @@ document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
   render(); toTop(); load();
 });
 $('region').onchange = () => { save('region', $('region').value); open = null; toTop(); load(); };
-$('genus').onchange = $('search').oninput = () => { render(); toTop(); };
+$('category').onchange = () => {
+  save('category', $('category').value);
+  $('genus').replaceChildren(new Option(t('all'), ''));   // the types come with the new list
+  open = null; render(); toTop(); load();
+};
+$('genus').onchange = () => { render(); toTop(); if (view === 'stops') load(); };
+$('search').oninput = () => { render(); toTop(); };
 let wait;
 function radiusChanged(delay) { save('radius', $('radius').value); render(); clearTimeout(wait); wait = setTimeout(load, delay); }
 $('radius').oninput = () => { $('radius-slider').value = toSlider(radius()); radiusChanged(700); };
@@ -593,6 +608,7 @@ $('radius-slider').onchange = () => radiusChanged(0);
 $('refresh').onclick = async () => { try { await api('/api/refresh?' + params(), {method: 'POST'}); bodies.clear(); asked.clear(); load(); if (view === 'route') toast(t('replot'), 4000); } catch (e) { showError(e); } };
 
 $('region').value = saved('region', '0');
+$('category').value = saved('category', '');
 $('radius').value = saved('radius', '') || DEFAULT_RADIUS;
 $('radius-slider').value = toSlider(radius());
 poll();

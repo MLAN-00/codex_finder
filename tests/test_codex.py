@@ -1,4 +1,5 @@
 import gzip
+import json
 import os
 import sys
 import tempfile
@@ -39,7 +40,8 @@ class ApiTests(unittest.TestCase):
     """Only files with something in range, or along the route, may be requested."""
 
     def setUp(self):
-        items = {i: {"id": i, "name": f"Thing {i}", "genus": "Thing", "reward": 0} for i in (1, 2)}
+        items = {i: {"id": i, "name": f"Thing {i}", "genus": "Thing", "category": c, "reward": 0}
+                 for i, c in ((1, "Biology"), (2, "Geology"))}
         self.store = FakeStore(_1="Near,10,0,0,1,11,18,18", _2="Far,9000,0,3000,2,22,18,18")
         self.store.ensure = lambda ids: self.asked.update(ids)
         self.store.progress = lambda ids: {"total": len(ids), "ready": len(ids), "pending": 0, "failed": 0}
@@ -64,6 +66,19 @@ class ApiTests(unittest.TestCase):
     def test_stops(self):
         self.assertEqual(self.client.get("/api/stops?radius=500").status_code, 200)
         self.assertEqual(self.asked, {1})
+
+    def test_category(self):
+        got = self.client.get("/api/missing?radius=20000&category=Geology").get_json()
+        self.assertEqual(([r["system"] for r in got["rows"]], got["total"], self.asked), (["Far"], 1, {2}))
+        self.asked.clear()
+        self.assertEqual(self.client.get("/api/route?dest=End&percent=5&category=Geology").get_json()["stops"], [])
+        self.assertEqual(self.asked, set())
+        self.assertEqual(self.client.get("/api/missing?category=Rocks").status_code, 400)
+
+    def test_types_on_every_tab(self):
+        for path in ("missing", "stops", "overview"):
+            got = self.client.get(f"/api/{path}?category=Geology").get_json()
+            self.assertEqual((got["found"], got["total"], got["genera"]), (0, 1, ["Thing"]), path)
 
     def test_route(self):
         got = self.client.get("/api/route?dest=End&percent=5").get_json()
@@ -99,6 +114,31 @@ class DownloadTests(unittest.TestCase):
             store._download(1)
         self.assertEqual(asked, ["", '"a"', ""])
         self.assertEqual(len(store.data[1]["name"]), 3)
+
+
+class ReferenceTests(unittest.TestCase):
+    RAW = {str(n): {"entryid": n, "name": f"$N{n};", "english_name": f"Name {n}", "hud_category": c, "sub_class": "Kind", "reward": None}
+           for n, c in enumerate(("Biology", "Tourist", "None"), 1)}
+
+    def test_every_category_is_shipped(self):
+        items = codex._parse_reference(json.loads(codex.SHIPPED_REFERENCE.read_text("utf-8")))
+        self.assertEqual({e["category"] for e in items.values()}, set(codex.CATEGORIES))
+        self.assertLessEqual(set(items), set(nearby.Index.load(nearby.SHIPPED_PATH).entries))
+
+    def test_ships_are_left_out(self):
+        self.assertEqual([e["entryid"] for e in codex._slim(self.RAW)], [1, 2])
+
+    def test_list_from_an_earlier_version_is_ignored(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(codex.config, "CACHE_DIR", Path(folder)), \
+                mock.patch.object(codex, "_reference", {}):
+            old = [{k: v for k, v in e.items() if k != "hud_category"} for e in codex._slim(self.RAW)]
+            path = Path(folder) / "codex_ref.json"
+            path.write_text(json.dumps(old), "utf-8")
+            self.assertGreater(len(codex.load_reference()), 1000)
+            path.write_text(json.dumps(codex._slim(self.RAW)), "utf-8")
+            os.utime(path, (1, 1))
+            self.assertEqual(sorted(codex.load_reference()), [1, 2])
+            self.assertTrue(codex.dump_url(2).endswith("/Tourist/2.csv"))
 
 
 class UpdateTests(unittest.TestCase):
@@ -145,6 +185,7 @@ class MapRefreshTests(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.path = os.path.join(folder.name, "map.npz")
         self.files, self.sent = {}, 0
+        self.real_get = nearby._get
         patch = mock.patch.object(nearby, "_get", self.get)
         patch.start()
         self.addCleanup(patch.stop)
@@ -199,6 +240,32 @@ class MapRefreshTests(unittest.TestCase):
         self.assertEqual(keeper.index.made, made)
         self.assertEqual(sorted(keeper.index.entries), [1, 2])
 
+    def test_missing_file_means_no_reports_unless_there_was_one(self):
+        self.files = {1: nearby.Denied("no"), 2: self.rows[0]}
+        keeper = self.keeper()
+        keeper.update([1, 2])
+        self.assertEqual(len(keeper.index.entries[1][0]), 0)
+        self.assertEqual(keeper.index.within([1, 2], [0, 0, 0], 1e6), [2])
+        self.files[2] = nearby.Denied("no")
+        with self.assertRaises(OSError):
+            keeper.update([1, 2])
+        self.assertEqual(len(keeper.index.entries[2][0]), 1)
+
+    def test_refused_requests(self):
+        for status, body, error in ((403, b"<Code>AccessDenied</Code>", nearby.Denied), (403, b"busy", OSError)):
+            with mock.patch.object(nearby, "_request", lambda *a: (status, body)), self.assertRaises(OSError) as caught:
+                self.real_get(2100201)
+            self.assertIs(type(caught.exception), error)
+
+    def test_saved_map_gains_items_from_a_newer_program(self):
+        make_index({1: [[0, 0, 0]]}).save(self.path)
+        shipped = self.path + ".shipped.npz"
+        older = make_index({1: [[9000, 0, 0]], 2: [[0, 0, 0]]})
+        nearby.Index(older.entries, -5).save(shipped)
+        index = nearby.MapKeeper(self.path, shipped).index
+        self.assertEqual((sorted(index.entries), index.made), ([1, 2], 0))
+        self.assertEqual(index.within([1, 2], [0, 0, 0], 100), [1, 2])
+
     def test_due_once_a_day(self):
         keeper = self.keeper()
         self.assertTrue(keeper.due())
@@ -239,6 +306,11 @@ class Tests(unittest.TestCase):
         stops = codex.best_stops(store, [1, 2], [0, 0, 0], radius=2000)
         self.assertEqual([s["system"] for s in stops], ["HD 110137"])
 
+    def test_best_stops_with_a_type_keeps_the_rest_of_the_system(self):
+        store = FakeStore(_1=SAMPLE, _2=SAMPLE.splitlines()[1], _3=SAMPLE.splitlines()[2], _4=SAMPLE.splitlines()[2])
+        stops = codex.best_stops(store, [1, 2, 3, 4], [0, 0, 0], radius=2000, limit=1, need={2})
+        self.assertEqual([(s["system"], s["items"]) for s in stops], [("HD 110137", {1, 2})])
+
     def test_zero_coordinates_are_dropped(self):
         bad = codex.parse_dump("Oob Phlai YI-T d3-0,0,0,0,1,7725941795,18,18\nSol,0,0,0,1,10477373803,18,18")
         self.assertEqual(codex.drop_bad_positions(bad)["name"].tolist(), [b"Sol"])
@@ -270,6 +342,27 @@ class Tests(unittest.TestCase):
                              {"body": None, "english_name": "Y"}]}
         self.assertEqual(bodies.parse_reports(reports, "Phroea"), {"X": ["B 4"]})
         self.assertEqual(bodies.parse_reports({}, "Phroea"), {})
+
+    def test_bodies_in_every_category(self):
+        dump = {"system": {"signals": {"cloud": ["Pod"], "anomaly": ["K01"]}, "bodies": [
+            {"name": "Phroea 1", "signals": {"geology": ["Geyser"], "guardian": ["Pylon"], "thargoid": ["Barnacle"]}}]}}
+        self.assertEqual(bodies.parse_dump(dump, "Phroea")[0],
+                         {"Geyser": ["1"], "Pylon": ["1"], "Barnacle": ["1"], "Pod": [""], "K01": [""]})
+        reports = {"codex": [{"body": b, "english_name": n, "hud_category": c} for b, n, c in (
+            (None, "Giant", "Tourist"), ("Phroea", "Giant", "Tourist"), ("AB", "Giant", "Tourist"), ("B 1", "Giant", "Tourist"),
+            ("A 2", "Pod", "Cloud"), (None, "Pod", "Cloud"))]}
+        self.assertEqual(bodies.parse_reports(reports, "Phroea"), {"Giant": ["B 1"], "Pod": [""]})
+
+    def test_bodies_saved_by_an_earlier_version_are_looked_up_again(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(codex.config, "CACHE_DIR", Path(folder)):
+            store = bodies.BodyStore()
+            path = store.folder / "5.json"
+            path.write_text('{"items": {"Pod": ["A"]}, "details": {}, "reports_checked": true}', "utf-8")
+            reply = {"system": {"signals": {"cloud": ["Pod"]}}}
+            with mock.patch.object(bodies, "_get", return_value=reply) as get:
+                for _ in range(2):
+                    self.assertEqual(store.lookup([("5", "Phroea", ["Pod"])]), {"5": {"Pod": [{"body": ""}]}})
+            self.assertEqual(get.call_count, 1)
 
     def test_regions(self):
         self.assertEqual(regions.NAMES[regions.find_region(0, 0, 0)], "Inner Orion Spur")

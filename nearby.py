@@ -1,11 +1,11 @@
 """Works out which location files are worth downloading.
 
-Canonn publishes one file per biological, covering the whole galaxy. The map records which
-cubes of space each biological has been reported in, so files with nothing in range can be
+Canonn publishes one file per codex entry, covering the whole galaxy. The map records which
+cubes of space each entry has been reported in, so files with nothing in range can be
 skipped. One comes with the program (data/); refreshed copies are kept in the cache folder.
 
 Canonn adds new reports to the end of its files. The map remembers how long each file was,
-so a refresh asks only for what has been added since, not the whole 270 MB or so.
+so a refresh asks only for what has been added since, not the whole 300 MB or so.
 """
 import http.client
 import logging
@@ -61,18 +61,24 @@ def _request(path, headers):
                 raise
 
 
+class Denied(OSError):
+    """Canonn's server says this both for files that don't exist and for ones it won't share."""
+
+
 def _get(entryid, start=0):
     """(whole file?, bytes) from start onwards, or the whole file if that's not possible."""
     headers = {"User-Agent": config.USER_AGENT}
     if start:
         headers["Range"] = f"bytes={start}-"
-    status, raw = _request(f"{urllib.parse.urlsplit(config.DUMP_URL).path}/Biology/{entryid}.csv", headers)
+    status, raw = _request(urllib.parse.urlsplit(codex.dump_url(entryid)).path, headers)
     if status in (200, 206):
         return status == 200, raw
     if status == 404:
         return True, b""  # nobody has reported this one
     if status == 416 and start:
         return _get(entryid)  # the file is now shorter than it was
+    if status == 403 and b"<Code>AccessDenied</Code>" in raw:
+        raise Denied(f"Canonn's server refused access to the file for {entryid}")
     raise OSError(f"Canonn's server answered with error {status}")
 
 
@@ -80,7 +86,12 @@ def check(entryid, old=None):
     """The latest (cells, file length, checksum of the file's end) for one entry."""
     cells, length, end = old or (NO_CELLS, 0, 0)
     start = max(length - OVERLAP, 0)
-    whole, raw = _get(entryid, start)
+    try:
+        whole, raw = _get(entryid, start)
+    except Denied:
+        if length:
+            raise  # there was a file, so keep what we know about it
+        return NO_CELLS, 0, 0  # nobody has reported this one
     if not whole:
         seen = length - start
         if zlib.crc32(raw[:seen]) == end:
@@ -162,7 +173,10 @@ class MapKeeper:
                     log.warning(f"Couldn't read the location map {p}: {e}")
             except Exception as e:  # a damaged file can fail in many ways, and there's another copy
                 log.warning(f"Ignoring the damaged location map {p}: {e}")
-        self.index = max(maps, key=lambda m: m.made, default=Index({}))
+        maps.sort(key=lambda m: m.made)
+        # A map saved by an earlier version may lack items that the shipped one has
+        entries = {i: e for m in maps for i, e in m.entries.items()}
+        self.index = Index(dict(sorted(entries.items())), maps[-1].made if maps else 0)
 
     def status(self):
         return {"made": self.index.made, "running": self.running, "done": self.done, "total": self.total,

@@ -46,6 +46,11 @@
       </optgroup>
     </select>
   </label>
+  <label>{{ t('category') }}
+    <select id="category"><option value="">{{ t('all') }}</option>
+      {% for c in categories %}<option value="{{ c }}">{{ t('category_' + c.lower()) }}</option>{% endfor %}
+    </select>
+  </label>
   <label>{{ t('type') }} <select id="genus"><option value="">{{ t('all') }}</option></select></label>
   <label class="lists">{{ t('search') }} <input id="search" type="search" placeholder="{{ t('search_hint') }}"></label>
   <label class="lists" title="{{ t('within_title') }}">{{ t('within') }}
