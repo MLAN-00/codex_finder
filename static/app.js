@@ -156,11 +156,22 @@ const ICONS = {
   copy: '<rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5v-2A1 1 0 0 0 9.500 2.500h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/>',
   leaf: '<path d="M13.500 2.500C6 2.500 3 6 3 9.500c0 2 1.500 3.500 3.500 3.500 4 0 7-4 7-10.500z"/><path d="M2.500 14 8.500 7.500"/>',
   planet: '<circle cx="8" cy="8" r="3.700"/><path d="M4.700 9.900C2.300 11.400 1.100 12.700 1.500 13.300c.6 1 4.100-.5 7.900-3s6.300-5.300 5.700-6.200c-.4-.6-2-.3-4.400.8"/>',
+  geology: '<path d="M1.500 14 5.800 7h4.400l4.300 7z"/><path d="M6.700 4.700c-.8-1.200.8-1.800 0-3.200M9.500 4.700c-.8-1.200.8-1.800 0-3.200"/>',
+  cloud: '<path d="M4.500 12.500a3 3 0 0 1-.3-6 4 4 0 0 1 7.700.8 2.600 2.600 0 0 1-.4 5.200z"/>',
+  anomaly: '<path d="M8 1.500 9.600 6.400 14.500 8 9.600 9.600 8 14.500 6.400 9.600 1.500 8 6.400 6.400z"/>',
+  guardian: '<path d="M5.700 14 6.500 4.200 8 1.500l1.500 2.700.8 9.800M3 14h10M8 6.500v4"/>',
+  thargoid: '<path d="M8 1.500 13.600 4.750v6.500L8 14.500l-5.600-3.250v-6.500z"/><circle cx="8" cy="8" r="2"/><path d="M8 1.500V6M8 10v4.500M2.400 4.750l3.900 2.250M9.700 9l3.900 2.250M13.600 4.750 9.700 7M6.300 9l-3.900 2.250"/>',
+  tourist: '<rect x="1.500" y="4.500" width="13" height="9" rx="1.500"/><path d="M5.500 4.500 6.500 2.500h3l1 2"/><circle cx="8" cy="9" r="2.500"/>',
 };
 function icon(name) {
   const span = el('span', {className: 'icon'});
   span.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true">${ICONS[name]}</svg>`;
   return span;
+}
+/** Stands for a category. Its name shows on hover, and is read out by screen readers. */
+function categoryIcon(category) {
+  const name = categoryName(category);
+  return Object.assign(icon(category === 'Biology' ? 'leaf' : category.toLowerCase()), {className: 'icon category', title: name, role: 'img', ariaLabel: name});
 }
 const copyButton = system => el('button', {type: 'button', className: 'pill', title: t('copy_system', {system}), ariaLabel: t('copy_system', {system}), onclick: () => copy(system)}, icon('copy'), t('copy'));
 
@@ -311,8 +322,8 @@ function render() {
     const auto = n < AUTO_ROWS;
     if (view === 'items') {
       body.push(el('tr', {},
-        el('td', {}, el('button', {className: 'link', textContent: shown(r.name), title: t('other_places'), ariaExpanded: String(open === r.id), onclick: () => toggle(r.id)}),
-          ...($('category').value ? [] : [' ', el('span', {className: 'body', textContent: categoryName(r.category)})])),
+        el('td', {}, ...($('category').value ? [] : [categoryIcon(r.category)]),
+          el('button', {className: 'link', textContent: shown(r.name), title: t('other_places'), ariaExpanded: String(open === r.id), onclick: () => toggle(r.id)})),
         el('td', {textContent: r.system}), distanceCell(r.distance),
         bodyCell(el('td', {className: 'bodies'}), r.id64, r.system, [r.name], () => drawBodies(r.id64, r.name, auto), auto),
         el('td', {className: 'num', textContent: r.reward ? num(r.reward) : '–'}),
