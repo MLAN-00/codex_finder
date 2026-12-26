@@ -124,6 +124,8 @@ function showProgress(p) {
     : t('fetch_failed', {n: p.failed, error: p.error});
 }
 
+/** Rounded down, so it only says 100% once everything is scanned. */
+const percentDone = (found, total) => (Math.floor(1000 * found / total) / 1000).toLocaleString(start.code, {style: 'percent', maximumFractionDigits: 1});
 const categoryName = c => t('category_' + (c || 'every').toLowerCase());
 
 function fillGenus() {
@@ -313,7 +315,7 @@ function render() {
   scheduleLookup();
   $('route-form').hidden = view !== 'route';
   document.querySelectorAll('.lists').forEach(l => l.hidden = view === 'route');
-  if (data.total) $('tally').textContent = t(region() ? 'tally_region' : 'tally', {name: ship.commander, category: categoryName(data.category), found: data.found, total: data.total, region: regionName()});
+  if (data.total) $('tally').textContent = t(region() ? 'tally_region' : 'tally', {name: ship.commander, category: categoryName(data.category), found: data.found, total: data.total, percent: percentDone(data.found, data.total), region: regionName()});
   if (view === 'route') return renderRoute();
   $('table').hidden = false;
 
