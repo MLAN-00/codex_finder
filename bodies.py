@@ -1,15 +1,23 @@
-"""Finds which bodies in a system each biological was reported on, using Canonn's data."""
+"""Finds which bodies in a system each item was reported on, using Canonn's data.
+
+Clouds and anomalies float in space, so they belong to the whole system. Their body is "".
+"""
 import gzip
 import json
 import logging
 import os
+import re
 import time
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
+import codex
 import config
 
+VERSION = 2  # change this to make every system be looked up again
+SIGNALS = [c.lower() for c in codex.CATEGORIES]  # leaves out Canonn's guesses
+IN_SPACE = ("Cloud", "Anomaly")
 log = logging.getLogger("codexfinder")
 
 
@@ -30,14 +38,22 @@ def _short(body, system):
     return body[len(system) + 1:] if body.lower().startswith(system.lower() + " ") else body
 
 
+def _listed(record):
+    signals = record.get("signals") or {}
+    return [item for kind in SIGNALS for item in signals.get(kind) or []]
+
+
 def parse_dump(dump, system):
     """({item: [body, ...]}, {body: {ls, g}}) from Canonn's full system record."""
     items, details = {}, {}
-    for b in (dump.get("system") or {}).get("bodies") or []:
+    system_record = dump.get("system") or {}
+    for b in system_record.get("bodies") or []:
         name = _short(b.get("name") or "", system)
         details[name] = {"ls": b.get("distanceToArrival"), "g": b.get("gravity")}
-        for item in (b.get("signals") or {}).get("biology") or []:
+        for item in _listed(b):
             items.setdefault(item, []).append(name)
+    for item in _listed(system_record):
+        items.setdefault(item, [""])
     return items, details
 
 
@@ -45,9 +61,13 @@ def parse_reports(reports, system):
     """{item: [body, ...]} from individual commander reports."""
     items = {}
     for r in reports.get("codex") or []:
-        if r.get("body"):
+        in_space = r.get("hud_category") in IN_SPACE
+        if r.get("body") or in_space:
+            name = "" if in_space else _short(r["body"], system)
+            # Some reports name the star the commander arrived at. Nothing listed here is on a star.
+            if not in_space and (name.lower() == system.lower() or re.fullmatch("[A-Z]+", name)):
+                continue
             found = items.setdefault(r["english_name"], [])
-            name = _short(r["body"], system)
             if name not in found:
                 found.append(name)
     return items
@@ -67,10 +87,12 @@ class BodyStore:
         try:
             made = path.stat().st_mtime
             if made >= max(self.not_before, time.time() - config.CACHE_DAYS * 86400):
-                return json.loads(path.read_text("utf-8"))
+                data = json.loads(path.read_text("utf-8"))
+                if data.get("version") == VERSION:
+                    return data
         except (OSError, ValueError):
             pass
-        return {}
+        return {"version": VERSION}
 
     def _system(self, id64, system, wanted):
         path = self.folder / f"{id64}.json"
@@ -82,7 +104,7 @@ class BodyStore:
                 data["items"], data["details"] = parse_dump(_get("codex/dump", id=id64), system)
             except (OSError, ValueError) as e:
                 log.warning(f"No system record for {system}, using commander reports instead: {e}")
-                problem, data = e, {"items": {}, "details": {}}
+                problem, data = e, {"version": VERSION, "items": {}, "details": {}}
         if not data.get("reports_checked") and any(w not in data["items"] for w in wanted):
             # The system record doesn't list everything, so check the individual reports too
             for item, found in parse_reports(_get("getSystemPoi", system=system, odyssey="Y"), system).items():

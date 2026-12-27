@@ -60,6 +60,7 @@ class FileTests(unittest.TestCase):
         for name in ("static/app.js", "templates/index.html", "app.py", "desktop.py"):
             source = (ROOT / name).read_text("utf-8")
             asked |= set(re.findall(r"""(?:\bt|UserError)\(["']([a-z_]+)["'][,)]""", source))
+        asked |= {"category_" + c.lower() for c in (*codex.CATEGORIES, "every")}  # these are put together as needed
         self.assertGreater(len(asked), 100)
         self.assertEqual(set(), asked - english)
 

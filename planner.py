@@ -1,4 +1,4 @@
-"""Plans a route to a destination that picks up as many missing biologicals as the detour allows.
+"""Plans a route to a destination that picks up as many missing items as the detour allows.
 
 Finding the perfect route is impractical (it's a relative of the travelling salesman
 problem), so this builds a good one:

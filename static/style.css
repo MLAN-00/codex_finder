@@ -78,6 +78,7 @@ a { color:var(--accent); text-decoration:none } a:hover { text-decoration:underl
 .pill:hover { border-color:currentColor; text-decoration:none }
 .pill.canonn { color:var(--good); border-color:var(--good-line); background:var(--good-bg) } .pill.spansh { color:var(--info); border-color:var(--info-line); background:var(--info-bg) }
 .icon,.icon svg { display:block; width:14px; height:14px } .icon svg { fill:none; stroke:currentColor; stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round }
+.category { display:inline-block; margin-right:9px; color:var(--accent); vertical-align:-3px } .category,.category svg { width:18px; height:18px }
 .body { display:inline-block; margin:0 6px 2px 0; padding:0 8px; border-radius:5px; background:var(--label); color:var(--dim); font-size:13px; line-height:22px; white-space:nowrap }
 .body b { color:var(--accent); font-weight:600 }
 .group { display:flex; gap:4px; align-items:baseline; margin-bottom:3px } .group > :last-child { min-width:0 }

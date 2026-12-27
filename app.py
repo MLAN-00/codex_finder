@@ -1,4 +1,4 @@
-"""Codex Finder: the nearest reported location of every biological you haven't scanned."""
+"""Codex Finder: the nearest reported location of every codex item you haven't scanned."""
 import json
 import logging
 import math
@@ -82,7 +82,7 @@ def commander():
 
 
 def context():
-    """Position, scope and missing entries for this request."""
+    """Position, scope, and the entries in the chosen category, for this request."""
     fid, me, _ = commander()
     if not fid:
         raise UserError("error_journals")
@@ -95,9 +95,17 @@ def context():
         raise UserError("error_system")
     if not 0 <= region < len(regions.NAMES):
         raise UserError("error_region")
-    items = codex.load_reference()
+    category = request.args.get("category", "")
+    if category and category not in codex.CATEGORIES:
+        raise UserError("error_category")
+    items = {i: e for i, e in codex.load_reference().items() if category in ("", e["category"])}
     found = progress.found(fid, me, items, region)
     return pos, region, items, found, [i for i in items if i not in found]
+
+
+def overview(items, found, wanted):
+    """How much of the chosen category is done, and the types still missing from it."""
+    return {"found": len(found), "total": len(items), "genera": sorted({items[i]["genus"] for i in wanted})}
 
 
 def page_choices():
@@ -125,7 +133,7 @@ def index():
     code = language.choose()
     names = [{"id": i, "name": language.region(i, n)} for i, n in enumerate(regions.NAMES) if n]
     licence = (HERE / "LICENSE").read_text("utf-8")
-    return render_template("index.html", regions=names, about=config, licence=licence, t=language.html, languages=language.NAMES,
+    return render_template("index.html", regions=names, categories=codex.CATEGORIES, about=config, licence=licence, t=language.html, languages=language.NAMES,
                            theme=themes.chosen(), colours=themes.custom(),
                            start={"token": TOKEN, "saved": page_choices(), **language.details(code)})
 
@@ -171,8 +179,8 @@ def missing():
     fid, me, _ = commander()
     by_hand = progress.marked(fid, region) & set(items) - progress.recorded(fid, me, items, region)
     marked = sorted(({"id": i, "name": items[i]["name"]} for i in by_hand), key=lambda m: m["name"])
-    return jsonify(rows=rows, marked=marked, elsewhere=sorted(elsewhere), found=len(found), total=len(items),
-                   genera=sorted({items[i]["genus"] for i in wanted}), progress=store.progress(near))
+    return jsonify(rows=rows, marked=marked, elsewhere=sorted(elsewhere), **overview(items, found, wanted),
+                   progress=store.progress(near))
 
 
 @app.get("/api/item/<int:entryid>")
@@ -198,14 +206,23 @@ def mark():
 
 @app.get("/api/stops")
 def stops():
-    pos, region, items, _, wanted = context()
+    pos, region, items, found, wanted = context()
     radius = search_radius()
+    genus = request.args.get("genus")
     near = location_map.index.within(wanted, pos, radius)
     store.ensure(near)
-    result = codex.best_stops(store, near, pos, region, radius)
+    need = {i for i in near if items[i]["genus"] == genus} if genus else None
+    result = codex.best_stops(store, near, pos, region, radius, need=need)
     for s in result:
         s["items"] = sorted(items[i]["name"] for i in s["items"])
-    return jsonify(stops=result, progress=store.progress(near))
+    return jsonify(stops=result, **overview(items, found, wanted), progress=store.progress(near))
+
+
+@app.get("/api/overview")
+def show_overview():
+    """For the Route tab, which has no list of its own until a route is plotted."""
+    _, _, *entries = context()
+    return jsonify(overview(*entries))
 
 
 @app.get("/api/scanned")

@@ -15,7 +15,7 @@ Run the tests with `python -m unittest discover tests`. GitHub also runs them on
 |---|---|
 | What you've scanned | The game's journals and, if installed, SrvSurvey's `<FID>-codex.json` files (read only) |
 | Where you are | The game's journals (read only) |
-| List of biologicals | Canonn Research's codex list |
+| List of codex items | Canonn Research's codex list |
 | Reported locations | Canonn Research's public codex files |
 | Bodies, arrival distance and gravity | Canonn Research's system lookup |
 | System names and positions | Spansh |
@@ -23,7 +23,7 @@ Run the tests with `python -m unittest discover tests`. GitHub also runs them on
 
 These are run by volunteers, so please go easy on them: keep results, ask only for what's needed, and don't add requests that repeat quickly.
 
-Canonn has one file per biological, covering the whole galaxy. `data/location_index.npz` is a rough map of where each has been reported, so the app can skip files with nothing in range. A map refresh asks only for what's been added to each file since last time.
+Canonn has one file per codex item, covering the whole galaxy. `data/location_index.npz` is a rough map of where each has been reported, so the app can skip files with nothing in range. A map refresh asks only for what's been added to each file since last time.
 
 ## Files
 

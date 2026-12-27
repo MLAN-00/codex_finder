@@ -2,13 +2,14 @@
 
 # Codex Finder
 
-A free Windows app for Elite Dangerous explorers. It lists every biological you haven't scanned, with the nearest place each one has been reported and how far it is from your ship.
+A free Windows app for Elite Dangerous explorers. It lists every codex item you haven't scanned, from biologicals and geology to anomalies and Guardian sites, with the nearest place each one has been reported and how far it is from your ship.
 
 ![Codex Finder listing missing biologicals near Sagittarius A*](docs/screenshot.png)
 
-- **Nearest items:** each missing biological, its nearest reported system, and which body it's on
+- **Nearest items:** each missing item, its nearest reported system, and which body it's on
 - **Best stops:** systems with several things you're missing
-- **Route:** plan a trip that picks up missing biologicals along the way
+- **Route:** plan a trip that picks up missing items along the way
+- **Seven categories:** Biology, Geology, Clouds, Anomalies, Guardian, Thargoid and Tourist. Hunt one at a time or all together
 - Updates by itself as you jump and scan
 - Works with several commanders
 - Light, dark and Elite Dangerous themes
@@ -30,7 +31,9 @@ You need 64-bit Windows 10 or 11.
 
 **Choose how far to look.** The **Within** slider goes from 50 to 100,000 ly. Only items reported within that distance are listed and downloaded, so a bigger distance means more downloads.
 
-**Plan a route.** On the **Route** tab, enter a destination and a detour allowance. 5% means the whole trip may be up to 5% longer than a straight line. **Max stops** is optional. The route starts from "Measuring from", and uses the "Count as missing" and "Type" choices. It stays the same as you fly, and stops tick themselves off once you've scanned everything there or moved on. Press **Plot route** again to plan afresh from where you are.
+**Choose what to hunt.** **Category** picks one kind of item, such as Geology, and **Type** narrows it further. They apply to the list, the best stops and new routes. Leave Category on **All** to pick up different kinds in one trip. Best stops lists systems with at least one item of the chosen type, and counts everything else you're missing there from the chosen category.
+
+**Plan a route.** On the **Route** tab, enter a destination and a detour allowance. 5% means the whole trip may be up to 5% longer than a straight line. **Max stops** is optional. The route starts from "Measuring from", and uses the "Count as missing", "Category" and "Type" choices. It stays the same as you fly, and stops tick themselves off once you've scanned everything there or moved on. Press **Plot route** again to plan afresh from where you are.
 
 **Switch commander.** If you have more than one account, a menu appears at the top. **Follow active commander** shows whoever logged in most recently. Each commander has their own position, scans and route.
 
@@ -51,6 +54,10 @@ You need 64-bit Windows 10 or 11.
 **Do I need SrvSurvey?** No. If you have it, scans it has recorded are counted too.
 
 **Is there somewhere closer?** Possibly. Locations are reports from other commanders, so there may be a nearer one nobody has reported.
+
+**What does "System-wide" mean?** Clouds and anomalies float in space, so they're listed for the system, not a body.
+
+**Where are the Thargoid ships?** Interceptors, scouts and hunters are left out, because reports of them are past encounters, not places to visit. Some Thargoid sites that are listed may be gone too.
 
 **What does "Jumps" mean?** The fewest possible jumps, using your ship's best range from the journal. It ignores neutron boosts and gaps between stars.
 

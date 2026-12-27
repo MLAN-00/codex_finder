@@ -22,6 +22,8 @@ EMPTY = {
 
 SHIPPED_REFERENCE = Path(__file__).parent / "data" / "codex_ref.json"
 SOL_ID64 = 10477373803
+# Canonn also has "None", for meetings with Thargoid ships. Those aren't places you can go back to.
+CATEGORIES = ("Biology", "Geology", "Cloud", "Anomaly", "Guardian", "Thargoid", "Tourist")
 
 
 def drop_bad_positions(d):
@@ -31,9 +33,9 @@ def drop_bad_positions(d):
 
 
 def _slim(raw):
-    """Just the biological entries, and the details used here."""
-    return [{k: e.get(k) for k in ("entryid", "name", "english_name", "sub_class", "reward")}
-            for e in raw.values() if e.get("hud_category") == "Biology"]
+    """Just the entries in our categories, and the details used here."""
+    return [{k: e.get(k) for k in ("entryid", "name", "english_name", "hud_category", "sub_class", "reward")}
+            for e in raw.values() if e.get("hud_category") in CATEGORIES]
 
 
 def refresh_reference(path=None):
@@ -54,6 +56,8 @@ def _parse_reference(entries):
         # "Recepta Umbrux - Orange" -> Recepta; older types use their class, e.g. "Brain Tree"
         genus = name.split()[0] if " - " in name else e["sub_class"]
         items[int(e["entryid"])] = {"id": int(e["entryid"]), "name": name, "genus": genus,
+                                    # Lists saved by version 0.9 have no category, so they're skipped as damaged
+                                    "category": e["hud_category"],
                                     "variant": e["name"].lower(), "reward": e.get("reward") or 0}
     return items
 
@@ -62,7 +66,7 @@ _reference = {}  # (path, modified time) -> parsed list, for the newest file onl
 
 
 def load_reference():
-    """{entryid: {...}} for every biological codex entry."""
+    """{entryid: {...}} for every codex entry in our categories."""
     for path in (config.CACHE_DIR / "codex_ref.json", SHIPPED_REFERENCE):
         try:
             key = path, path.stat().st_mtime_ns
@@ -115,10 +119,15 @@ def parse_dump(text):
             "id64": np.array(ids, np.int64), "region": np.array(regions, np.int16)}
 
 
+def dump_url(entryid):
+    """Where Canonn keeps the reported locations of one entry."""
+    return f"{config.DUMP_URL}/{load_reference()[entryid]['category']}/{entryid}.csv"
+
+
 def fetch(entryid, etag=""):
     """(every reported location of one entry, the file's ETag). The locations are None if the ETag still matches."""
     headers = {"User-Agent": config.USER_AGENT, **({"If-None-Match": etag} if etag else {})}
-    req = urllib.request.Request(f"{config.DUMP_URL}/Biology/{entryid}.csv", headers=headers)
+    req = urllib.request.Request(dump_url(entryid), headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
             return parse_dump(r.read().decode("utf-8", "replace")), r.headers.get("ETag") or ""
@@ -241,8 +250,8 @@ def nearest(store, entryid, pos, region=0, limit=1, radius=math.inf):
     return out
 
 
-def best_stops(store, entryids, pos, region=0, radius=2000, limit=200):
-    """Systems within radius holding two or more of these entries, most first."""
+def best_stops(store, entryids, pos, region=0, radius=2000, limit=200, need=None):
+    """Systems within radius holding two or more of these entries, most first. need: at least one must be in this set."""
     stops = {}
     for i in entryids:
         d, rows, dist = store.candidates(i, pos, region)
@@ -252,6 +261,6 @@ def best_stops(store, entryids, pos, region=0, radius=2000, limit=200):
             if key not in stops:
                 stops[key] = {**_place(d, row, ly), "items": set()}
             stops[key]["items"].add(i)
-    many = [s for s in stops.values() if len(s["items"]) > 1]
+    many = [s for s in stops.values() if len(s["items"]) > 1 and (need is None or s["items"] & need)]
     many.sort(key=lambda s: (-len(s["items"]), s["distance"]))
     return many[:limit]
