@@ -9,6 +9,7 @@
   --error:light-dark(#b3261e,#ff8a7a); --error-line:light-dark(#c2452f,#a94b3c); --error-bg:light-dark(#fdecea,#2c1a17);
   --next-bg:light-dark(#fdf0e0,#2a2115); --bar:light-dark(#fbd9b0,#5a3a18); --label:light-dark(#e6ebeb,#26302f);
   --find-line:light-dark(#e0b98a,#5a3f20); --open-row:light-dark(#e9eded,#141a1c); --shade:light-dark(#0006,#000a);
+  --coffee:light-dark(#ffc53d,#ffc53d); --on-coffee:light-dark(#2b1600,#2b1600); --saucer:light-dark(#62cfc6,#4fbdb4);
 }
 [data-theme=light] { color-scheme:light }
 [data-theme=dark] { color-scheme:dark }
@@ -22,6 +23,7 @@
   --error:#ff8a7a; --error-line:#d0402b; --error-bg:#2c0f0a;
   --next-bg:#331a06; --bar:#6b3406; --label:#26150a;
   --find-line:#8a4408; --open-row:#120a05; --shade:#000b;
+  --coffee:#ffb000; --on-coffee:#140800; --saucer:#5fd0f5;
 }
 * { box-sizing:border-box }
 /* The page fills the window and only #scroller scrolls. In a very short window the page can scroll too. */
@@ -98,18 +100,28 @@ footer { display:flex; flex-wrap:wrap; gap:10px 20px; align-items:center; justif
 .title { display:flex; gap:12px; align-items:center } .title .pill { margin-left:0 }
 .brand { display:flex; gap:14px; align-items:center } .brand img { flex:none }
 .footer-links { display:flex; gap:8px; align-items:center }
-.coffee { border-color:var(--accent); color:var(--accent) }
-#about > p { margin-top:14px } #about h3 + p { margin-top:4px } #about a:not(.pill) { color:var(--accent) } #about li { justify-content:start }
+.notice { border-color:var(--accent); color:var(--accent) }
+.coffee { display:inline-flex; align-items:center; gap:8px; height:32px; margin-left:4px; padding-right:14px; border-radius:16px; background:var(--coffee); color:var(--on-coffee); font:700 13px/1 "Segoe Print","Segoe UI",sans-serif; white-space:nowrap; transition:transform .15s }
+.coffee:hover { text-decoration:none; transform:translateY(-1px) rotate(-1deg) }
+.coffee svg { flex:none; width:40px; height:40px; margin-left:-6px; fill:none; stroke:var(--on-coffee); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+.saucer { fill:var(--saucer); stroke:var(--coffee) } .mug.full { fill:var(--coffee) } .bean { stroke-width:1.2 } .bean ellipse { fill:var(--on-coffee) } .bean path { stroke:var(--coffee) }
+@media (prefers-reduced-motion:no-preference) { .coffee:hover .steam { animation:steam 1.2s ease-in-out infinite alternate } }
+@keyframes steam { to { transform:translateY(-1.5px); opacity:.45 } }
+#update-banner { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:space-between; margin-top:16px; padding:10px 14px; border:1px solid var(--accent); border-radius:6px; background:var(--next-bg) }
+#update-banner p span { color:var(--dim) } #update-banner .pill { margin-left:0; padding:4px 14px } #update-banner .buttons { flex-wrap:wrap }
+.pill.main { background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:600 }
+#about > p { margin-top:14px } #about h3 + p { margin-top:4px } #about a:not(.pill,.coffee) { color:var(--accent) } #about li { justify-content:start }
 #about details { margin-top:16px } #about summary { cursor:pointer } #about pre { max-height:180px; overflow:auto; padding:10px; background:var(--bg); border-radius:6px; font-size:12px; white-space:pre-wrap }
-.maker { margin-top:16px } .maker img { border-radius:50% } .maker .pill { margin-left:0 } .maker .buttons { margin-top:4px }
+.maker { margin-top:16px } .maker img { border-radius:50% } .maker .buttons { margin-top:4px }
 .buttons { display:flex; gap:10px; align-items:center }
 #toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:var(--good); color:var(--on-good); font-weight:600; padding:8px 16px; border-radius:6px; opacity:0; transition:opacity .2s; pointer-events:none }
 #toast.on { opacity:1 }
 #hud-options { margin-top:8px } h3 label { color:inherit } dialog { scrollbar-color:var(--line) transparent }
 /* --- Elite Dangerous: the look of the game's panels, drawn with nothing but lines and colour --- */
-[data-theme=elite] :is(button,input:not([type=range]),select,dialog,.pill,.body,#route-form,#carrier-form,#progress,#error,#toast) { border-radius:0 }
+[data-theme=elite] :is(button,input:not([type=range]),select,dialog,.pill,.coffee,#update-banner,.body,#route-form,#carrier-form,#progress,#error,#toast) { border-radius:0 }
 [data-theme=elite] :is(h1,h2,h3,.tabs button,#plot,#toast) { text-transform:uppercase; letter-spacing:.06em }
 [data-theme=elite] :is(h1,h2,h3,th) { color:var(--accent) }
+[data-theme=elite] .coffee { font-family:inherit; text-transform:uppercase; letter-spacing:.04em }
 [data-theme=elite] th { box-shadow:inset 0 -2px var(--accent) }
 [data-theme=elite] header { padding-bottom:12px; border-bottom:1px solid var(--accent) }
 [data-theme=elite] footer { padding-top:10px; border-top:1px solid var(--line) }

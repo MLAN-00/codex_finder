@@ -16,7 +16,7 @@ _NUMBER = r"-?(?:\d+\.?\d*|\.\d+)"
 # Each text colour, and what it's shown on. The rest are backgrounds and lines.
 ON = {"text": ("bg", "panel", "next-bg", "bar", "open-row", "error-bg"), "dim": ("bg", "panel", "next-bg", "label", "open-row"),
       "accent": ("bg", "panel", "next-bg", "label", "open-row"), "good": ("bg", "panel", "good-bg"), "info": ("info-bg",),
-      "on-accent": ("accent",), "on-good": ("good",)}
+      "on-accent": ("accent",), "on-good": ("good",), "on-coffee": ("coffee",)}
 BACKGROUNDS = ("bg", "panel", "next-bg", "bar", "good-bg", "info-bg", "label", "open-row")
 READABLE = 4.5  # the usual minimum contrast for text
 

@@ -197,6 +197,10 @@ class ApiTests(Case):
         self.assertNotIn("ko-fi.com", page())
         config.KOFI = "someone"  # put back by the patch above
         self.assertEqual(page().count("https://ko-fi.com/someone"), 2)
+        config.change_settings(language="en")
+        for name in app.COFFEES:
+            with mock.patch.object(app.random, "choice", return_value=name):
+                self.assertIn(f"Buy me {'an' if name[0] == 'A' else 'a'} {name}</span>", page())
         for name, kind in (("logo.svg", "image/svg+xml"), ("langforge.png", "image/png")):
             with self.client.get(f"/{name}") as picture:
                 self.assertEqual((picture.status_code, picture.mimetype), (200, kind))

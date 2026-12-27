@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 import app
 import bodies
 import codex
+import config
 import nearby
 import planner
 import progress
@@ -150,6 +151,24 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(version(updates.newest(releases("v0.9.0", "v0.10.0-beta", "v0.9.1"), "0.9.0")), "0.10.0")
         self.assertEqual(version(updates.newest(releases("v2.0.0-beta", "v1.1"), "1.0.0")), "1.1.0")
         self.assertIsNone(updates.newest([{"tag_name": "v3.0.0", "draft": True}], "1.0.0"))
+
+    def test_download_suits_this_copy(self):
+        base = f"{config.PROJECT_URL}/releases/download/v2.0.0/CodexFinder-2.0.0"
+        release = {"tag_name": "v2.0.0", "assets": [{"browser_download_url": u} for u in (
+            "https://evil.example/x-setup.exe", base + "-SHA256.txt", base + "-portable.zip", base + "-setup.exe")]}
+        found = lambda wanted, r=release: updates.newest([r], "1.0.0", wanted)["download"]
+        self.assertEqual(base + "-setup.exe", found("setup"))
+        self.assertEqual(base + "-portable.zip", found("portable"))
+        self.assertIsNone(found(None))
+        self.assertIsNone(found("setup", {"tag_name": "v2.0.0"}))
+
+    def test_installed_or_portable(self):
+        self.assertIsNone(updates.kind())  # run from source
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(sys, "frozen", True, create=True), \
+                mock.patch.object(sys, "executable", str(Path(folder) / "CodexFinder.exe")):
+            self.assertEqual("portable", updates.kind())
+            (Path(folder) / "unins000.exe").touch()
+            self.assertEqual("setup", updates.kind())
 
 
 class NearbyTests(unittest.TestCase):

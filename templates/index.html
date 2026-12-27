@@ -1,4 +1,7 @@
-{% macro coffee() %}{% if about.KOFI %}<a class="pill coffee" href="https://ko-fi.com/{{ about.KOFI }}" target="_blank" rel="noopener" title="{{ t('coffee_title') }}">{{ t('coffee') }}</a>{% endif %}{% endmacro -%}
+{% macro coffee() %}{% if about.KOFI %}<a class="coffee" href="https://ko-fi.com/{{ about.KOFI }}" target="_blank" rel="noopener" title="{{ t('coffee_title') }}">
+  <svg viewBox="0 0 40 40" aria-hidden="true"><circle class="saucer" cx="20" cy="20" r="19"/><g class="steam"><path d="M14 13q-2-2 0-4t0-4"/><path d="M19.500 13q-2-2 0-4t0-4"/><path d="M25 13q-2-2 0-4t0-4"/></g>
+    <path class="mug" d="M28 19h2.500a4 4 0 0 1 0 8H28"/><path class="mug full" d="M10 16.500h18.500v10a5.500 5.500 0 0 1-5.500 5.500h-7.500a5.500 5.500 0 0 1-5.500-5.500z"/><g class="bean"><ellipse cx="19.300" cy="24.300" rx="3" ry="4.300" transform="rotate(35 19.300 24.300)"/><path d="M21.500 21.200q-3 2-1.800 3.300t-2.500 3"/></g></svg>
+  <span>{{ t('coffee_an', coffee=coffee_name) if coffee_name[0] in 'AEIOU' else t('coffee', coffee=coffee_name) }}</span></a>{% endif %}{% endmacro -%}
 {% macro link(url, text) %}<a href="{{ url }}" target="_blank" rel="noopener">{{ text }}</a>{% endmacro -%}
 <!doctype html>
 <html lang="{{ start.code }}" data-theme="{{ theme }}"{% if colours %} style="{% for k, v in colours.items() %}--{{ k }}:{{ v }};{% endfor %}"{% endif %}>
@@ -27,6 +30,13 @@
     <button type="button" id="open-settings">{{ t('settings') }}</button>
   </form>
 </header>
+
+<div id="update-banner" role="status" hidden>
+  <p><b id="update-version"></b> <span>{{ t('update_yours', version=about.VERSION) }}</span></p>
+  <span class="buttons"><a class="pill main" id="update-download" target="_blank" rel="noopener" hidden></a>
+    <a class="pill" id="update-notes" target="_blank" rel="noopener">{{ t('update_notes') }}</a>
+    <button type="button" class="pill" id="update-later" title="{{ t('update_later_title') }}">{{ t('update_later') }}</button></span>
+</div>
 
 <div id="progress" hidden><div id="bar"></div><span id="progress-text"></span></div>
 <p id="error" role="alert" hidden></p>
@@ -96,7 +106,7 @@
   </div>
 </main>
 <footer>{{ t('footer') }}
-  <span class="footer-links"><a class="pill coffee" id="update" target="_blank" rel="noopener" hidden></a> <button type="button" class="pill" id="open-about">{{ t('about') }}</button></span></footer>
+  <span class="footer-links"><a class="pill notice" id="update" target="_blank" rel="noopener" hidden></a> <button type="button" class="pill" id="open-about">{{ t('about') }}</button></span></footer>
 <dialog id="about" aria-labelledby="about-title">
   <div class="brand">
     <img src="/logo.svg" alt="" width="72" height="72">
