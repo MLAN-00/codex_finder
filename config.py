@@ -36,6 +36,7 @@ DUMP_URL = os.environ.get("CODEX_DUMP_URL", "https://storage.googleapis.com/cano
 CANONN_API_URL = os.environ.get(
     "CANONN_API_URL", "https://us-central1-canonn-api-236217.cloudfunctions.net/query")
 SPANSH_SYSTEMS_URL = "https://spansh.co.uk/api/systems/field_values/system_names"
+SPANSH_STATIONS_URL = "https://spansh.co.uk/api/stations/search"
 
 PORT = int(os.environ.get("PORT", 5077))
 USER_AGENT = f"codex-finder/{VERSION} (+{PROJECT_URL})"

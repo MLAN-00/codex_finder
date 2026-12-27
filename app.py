@@ -14,6 +14,7 @@ from pathlib import Path
 from flask import Flask, jsonify, render_template, request, send_from_directory
 
 import bodies
+import carriers
 import codex
 import config
 import language
@@ -81,18 +82,27 @@ def commander():
     return fid, everyone[fid], everyone
 
 
+def position(me):
+    """Where to measure from: the place the page asks about, or the ship."""
+    try:
+        pos = [float(request.args[k]) for k in "xyz"] if "x" in request.args else me.get("pos")
+    except (KeyError, ValueError):
+        raise UserError("error_position")
+    if not pos:
+        raise UserError("error_system")
+    return pos
+
+
 def context():
     """Position, scope, and the entries in the chosen category, for this request."""
     fid, me, _ = commander()
     if not fid:
         raise UserError("error_journals")
+    pos = position(me)
     try:
-        pos = [float(request.args[k]) for k in "xyz"] if "x" in request.args else me.get("pos")
         region = int(request.args.get("region", 0))
-    except (KeyError, ValueError):
+    except ValueError:
         raise UserError("error_position")
-    if not pos:
-        raise UserError("error_system")
     if not 0 <= region < len(regions.NAMES):
         raise UserError("error_region")
     category = request.args.get("category", "")
@@ -133,7 +143,7 @@ def index():
     code = language.choose()
     names = [{"id": i, "name": language.region(i, n)} for i, n in enumerate(regions.NAMES) if n]
     licence = (HERE / "LICENSE").read_text("utf-8")
-    return render_template("index.html", regions=names, categories=codex.CATEGORIES, about=config, licence=licence, t=language.html, languages=language.NAMES,
+    return render_template("index.html", regions=names, categories=codex.CATEGORIES, services=carriers.SERVICES, about=config, licence=licence, t=language.html, languages=language.NAMES,
                            theme=themes.chosen(), colours=themes.custom(),
                            start={"token": TOKEN, "saved": page_choices(), **language.details(code)})
 
@@ -266,6 +276,59 @@ def find_bodies():
     return jsonify(body_store.lookup(wanted))
 
 
+# --- Fleet Carriers ---
+def carrier_filters(chosen):
+    """Takes {landing, seen: days or 0, services: "Name,Name"}."""
+    try:
+        landing, days = chosen.get("landing", "open"), int(chosen.get("seen", 30))
+        services = [s for s in str(chosen.get("services", "")).split(",") if s]
+    except (TypeError, ValueError):
+        raise UserError("error_carrier_filters")
+    if landing not in carriers.LANDING or not 0 <= days <= 3650 or not set(services) <= set(carriers.SERVICES):
+        raise UserError("error_carrier_filters")
+    return {"landing": landing, "days": days, "services": services}
+
+
+def ask_spansh(question, *args, **kw):
+    try:
+        return question(*args, **kw)
+    except (OSError, ValueError) as e:
+        log.warning(f"Couldn't look up carriers: {e}")
+        raise UserError("error_carriers", error=e)
+
+
+@app.get("/api/carriers")
+def nearest_carriers():
+    fid, me, _ = commander()
+    if not fid:
+        raise UserError("error_journals")
+    return jsonify(carriers=ask_spansh(carriers.search, position(me), **carrier_filters(request.args)))
+
+
+@app.post("/api/carriers/route")
+def carriers_on_route():
+    """One suggestion, or null, for each leg. Takes {points: [[x, y, z], ...], skip: [id, ...], and the filters}."""
+    d = request.get_json()
+    try:
+        points = [[float(x), float(y), float(z)] for x, y, z in d["points"]]
+        skip = {str(i) for i in d.get("skip", [])}
+    except (KeyError, TypeError, ValueError):
+        raise UserError("error_position")
+    if not 2 <= len(points) <= 2000 or not all(abs(v) < 1e6 for p in points for v in p):
+        raise UserError("error_position")
+    return jsonify(offers=ask_spansh(carriers.along, points, skip, **carrier_filters(d)))
+
+
+@app.post("/api/carriers/check")
+def check_carriers():
+    """Where these carriers were last reported. Takes {ids: [id, ...]}."""
+    try:
+        ids = [str(int(i)) for i in request.get_json()["ids"]][:100]
+    except (KeyError, TypeError, ValueError):
+        raise UserError("error_carrier_filters")
+    return jsonify(carriers=ask_spansh(carriers.latest, ids))
+
+
 # --- Settings ---
 def settings_details():
     survey = config.srvsurvey_dir()
@@ -370,6 +433,7 @@ def refresh():
     """Fetch locations again as they're needed, rather than all at once."""
     store.refresh()
     body_store.refresh()
+    carriers.refresh()
     return jsonify(ok=True)
 
 

@@ -19,6 +19,7 @@ Run the tests with `python -m unittest discover tests`. GitHub also runs them on
 | Reported locations | Canonn Research's public codex files |
 | Bodies, arrival distance and gravity | Canonn Research's system lookup |
 | System names and positions | Spansh |
+| Fleet Carriers | Spansh, from commanders' reports |
 | Region names in other languages | Elite Dangerous Almanac, which read them from the game |
 
 These are run by volunteers, so please go easy on them: keep results, ask only for what's needed, and don't add requests that repeat quickly.
@@ -36,6 +37,7 @@ Canonn has one file per codex item, covering the whole galaxy. `data/location_in
 - `nearby.py`: works out which location files are worth downloading
 - `bodies.py`: finds which body each item is on
 - `planner.py`: route planning
+- `carriers.py`: finds Fleet Carriers nearby and along a route
 - `regions.py`: galactic region lookup
 - `updates.py`: checks for a new version
 - `language.py`, `locales/`: the wording in each language

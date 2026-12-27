@@ -26,7 +26,7 @@ let ship = null;      // where the game says you are
 let manual = null;    // a system you typed, if any
 let view = 'items';
 let data = {rows: [], stops: []};
-let sort = {items: ['distance', 1], stops: ['count', -1], route: [null, 1]};
+let sort = {items: ['distance', 1], stops: ['count', -1], route: [null, 1], carriers: ['distance', 1]};
 let route = null;     // the plotted route; it stays put as you travel until you plot again
 let scanned = new Set();
 let open = null;      // id of the expanded item
@@ -94,7 +94,9 @@ async function load() {
   clearTimeout(timer);
   if (!place()?.pos) return;
   const id = ++loadId;
+  loadCarriers();
   try {
+    if (view === 'carriers') { showError(null, 'load'); $('progress').hidden = true; render(); return; }
     const category = $('category').value;
     if (view === 'route') {
       const d = await api('/api/overview?' + params());
@@ -102,7 +104,7 @@ async function load() {
       Object.assign(data, d, {category});
       fillGenus();
       if (route) scanned = new Set((await api('/api/scanned?' + params({region: route.region_scope, category: ''}))).found);
-      if (id === loadId) { showError(null, 'load'); $('progress').hidden = true; render(); }
+      if (id === loadId) { showError(null, 'load'); $('progress').hidden = true; render(); loadOffers(); }
       return;
     }
     const d = await api(view === 'items' ? '/api/missing?' + params() : '/api/stops?' + params({genus: $('genus').value}));
@@ -143,9 +145,10 @@ function copy(system) {
   navigator.clipboard.writeText(system).then(() => toast(t('copied', {system})), () => showError(new Error(t('copy_blocked'))));
 }
 
+const siteLink = (system, text, picture, cls, href) => el('a', {className: 'pill ' + cls, href, target: '_blank', rel: 'noopener',
+  title: t('open_on', {system, site: text})}, icon(picture), text);
 function systemLinks(p) {
-  const link = (text, picture, cls, href) => el('a', {className: 'pill ' + cls, href, target: '_blank', rel: 'noopener',
-    title: t('open_on', {system: p.system, site: text})}, icon(picture), text);
+  const link = (...rest) => siteLink(p.system, ...rest);
   return [
     copyButton(p.system),
     link('Canonn', 'leaf', 'canonn', 'https://canonn-science.github.io/canonn-signals/?system=' + encodeURIComponent(p.system)),
@@ -163,6 +166,7 @@ const ICONS = {
   anomaly: '<path d="M8 1.500 9.600 6.400 14.500 8 9.600 9.600 8 14.500 6.400 9.600 1.500 8 6.400 6.400z"/>',
   guardian: '<path d="M5.700 14 6.500 4.200 8 1.500l1.500 2.700.8 9.800M3 14h10M8 6.500v4"/>',
   thargoid: '<path d="M8 1.500 13.600 4.750v6.500L8 14.500l-5.600-3.250v-6.500z"/><circle cx="8" cy="8" r="2"/><path d="M8 1.500V6M8 10v4.500M2.400 4.750l3.900 2.250M9.700 9l3.900 2.250M13.600 4.750 9.700 7M6.300 9l-3.900 2.250"/>',
+  carrier: '<path d="M1.500 9.500h13l-2 3.500h-9zM4 9.500v-3h6v3M6 6.500V3h2v3.500"/>',
   tourist: '<rect x="1.500" y="4.500" width="13" height="9" rx="1.500"/><path d="M5.500 4.500 6.500 2.500h3l1 2"/><circle cx="8" cy="9" r="2.500"/>',
 };
 function icon(name) {
@@ -282,6 +286,7 @@ const distanceCell = d => el('td', {className: 'num' + (d < 0.01 ? ' here' : '')
 const COLUMNS = {
   items: [['name', t('col_item')], ['system', t('col_nearest')], ['distance', t('col_distance'), 'num'], [null, t('col_body')], ['reward', t('col_value'), 'num'], [null, '']],
   stops: [['system', t('col_system')], ['distance', t('col_distance'), 'num'], ['count', t('col_count'), 'num'], [null, t('col_there')], [null, '']],
+  carriers: [['title', t('carrier')], ['system', t('col_system')], ['distance', t('col_distance'), 'num'], ['arrival', t('col_arrival'), 'num'], ['landing', t('landing')], [null, t('services')], ['seen', t('col_seen')], [null, '']],
   route: [[null, t('col_done')], [null, t('col_stop')], [null, t('col_leg'), 'num'], [null, t('col_jumps'), 'num'], [null, t('col_scan')], [null, '']],
 };
 
@@ -291,7 +296,7 @@ function visible() {
   const words = $('search').value.toLowerCase().split(/\s+/).filter(Boolean);
   const genus = $('genus').value, category = $('category').value, max = radius();
   const hit = (text, w) => w.every(x => text.toLowerCase().includes(x));
-  let rows = view === 'items'
+  let rows = view === 'carriers' ? [...carriers.rows] : view === 'items'
     ? data.rows.filter(r => (!category || r.category === category) && (!genus || r.genus === genus) && r.distance <= max && hit(`${r.name} ${shown(r.name)} ${r.system}`, words))
     : data.stops.map(s => ({...s, count: s.items.length}))
         .filter(s => s.distance <= max && s.items.some(i => hit(`${i} ${shown(i)} ${s.system}`, words)));
@@ -307,17 +312,21 @@ function render() {
     if (k) {
       if (k === key) th.ariaSort = dir > 0 ? 'ascending' : 'descending';
       th.append(el('button', {textContent: label + (k === key ? (dir > 0 ? ' ▲' : ' ▼') : ''),
-        onclick: () => { sort[view] = [k, k === key ? -dir : (k === 'count' || k === 'reward' ? -1 : 1)]; render(); toTop(); }}));
+        onclick: () => { sort[view] = [k, k === key ? -dir : (k === 'count' || k === 'reward' || k === 'seen' ? -1 : 1)]; render(); toTop(); }}));
     } else th.append(el('button', {textContent: label, disabled: true}));
     return th;
   })));
 
   scheduleLookup();
   $('route-form').hidden = view !== 'route';
-  document.querySelectorAll('.lists').forEach(l => l.hidden = view === 'route');
+  $('carrier-form').hidden = view !== 'carriers';
+  document.querySelectorAll('.lists').forEach(l => l.hidden = view === 'route' || view === 'carriers');
+  document.querySelectorAll('.codex').forEach(l => l.hidden = view === 'carriers');
+  renderNearestCarrier();
   if (data.total) $('tally').textContent = t(region() ? 'tally_region' : 'tally', {name: ship.commander, category: categoryName(data.category), found: data.found, total: data.total, percent: percentDone(data.found, data.total), region: regionName()});
   if (view === 'route') return renderRoute();
   $('table').hidden = false;
+  if (view === 'carriers') return renderCarriers();
 
   const rows = visible(), body = [];
   for (const [n, r] of rows.entries()) {
@@ -362,10 +371,75 @@ function render() {
 
 const regionName = () => $('region').querySelector(`optgroup option[value="${region()}"]`)?.textContent || '';
 
+// --- Fleet Carriers: where commanders last reported them. They move, so everything shows when that was ---
+const carriers = {rows: [], key: '', when: 0, error: null, loading: false};
+let carrierId = 0;
+const chosenServices = () => [...document.querySelectorAll('#services input:checked')].map(i => i.value);
+const carrierFilters = () => ({landing: $('landing').value, seen: $('seen').value, services: chosenServices().join(',')});
+const serviceName = s => t('service_' + s.toLowerCase().replaceAll(' ', '_'));
+const carrierName = c => c.title === c.callsign ? c.title : `${c.title} (${c.callsign})`;
+function lastSeen(c) {
+  const days = Math.max(Math.floor((Date.now() - new Date(c.seen)) / 864e5), 0);
+  return days ? t('seen_days', {n: days}) : t('seen_today');
+}
+
+/** Called often, but only asks when you've moved, changed a filter, or 10 minutes have passed. */
+async function loadCarriers() {
+  const [x, y, z] = place().pos, query = String(new URLSearchParams({x, y, z, ...carrierFilters()}));
+  if (query === carriers.key && Date.now() - carriers.when < 600000) return;
+  const id = ++carrierId;
+  Object.assign(carriers, {key: query, when: Date.now(), loading: true});
+  try {
+    const d = await api('/api/carriers?' + query);
+    if (id !== carrierId) return;
+    Object.assign(carriers, {rows: d.carriers, error: null});
+  } catch (e) {
+    if (id !== carrierId) return;
+    Object.assign(carriers, {rows: [], error: e.message, when: Date.now() - 540000});   // try again in a minute
+  }
+  carriers.loading = false;
+  if (view === 'carriers') render(); else renderNearestCarrier();
+}
+
+function renderNearestCarrier() {
+  const c = carriers.rows[0], line = $('nearest-carrier');
+  line.hidden = !carriers.key || view === 'carriers';
+  if (!c) { line.textContent = carriers.loading ? t('carriers_looking') : carriers.error || t('carriers_no_match'); return; }
+  line.replaceChildren(t('nearest_carrier') + ' ', el('b', {textContent: carrierName(c)}),
+    ` · ${c.system} · ${c.distance < 0.01 ? t('here') : lightYears(c.distance)} · ${t('landing_' + c.landing)} · ${lastSeen(c)} `, copyButton(c.system));
+}
+
+const serviceTags = c => c.services.length ? c.services.map(s => el('span', {className: 'body', textContent: serviceName(s)})) : ['–'];
+const carrierLinks = c => [copyButton(c.system), siteLink(carrierName(c), 'Spansh', 'planet', 'spansh', 'https://spansh.co.uk/station/' + c.id)];
+
+function renderCarriers() {
+  const rows = visible();
+  $('table').tBodies[0].replaceChildren(...rows.map(c => el('tr', {},
+    el('td', {textContent: carrierName(c)}), el('td', {textContent: c.system}), distanceCell(c.distance),
+    el('td', {className: 'num', textContent: c.arrival == null ? '–' : num(Math.round(c.arrival))}),
+    el('td', {className: 'whole', textContent: t('landing_' + c.landing)}), el('td', {}, ...serviceTags(c)),
+    el('td', {className: 'whole', textContent: lastSeen(c), title: new Date(c.seen).toLocaleString(start.code)}), el('td', {className: 'links'}, ...carrierLinks(c)))));
+  $('summary').textContent = rows.length ? t('carriers_shown', {n: rows.length}) : carriers.loading ? t('carriers_looking') : carriers.error || t('carriers_none');
+  $('marked').hidden = $('elsewhere').hidden = true;
+}
+
+$('seen').replaceChildren(...[7, 30, 90, 365].map(n => new Option(t('last_days', {n}), n)), new Option(t('any_time'), 0));
+$('landing').value = saved('carrier-landing', 'open');
+$('seen').value = saved('carrier-seen', '30');
+for (const box of document.querySelectorAll('#services input')) box.checked = saved('carrier-services', '').split(',').includes(box.value);
+let carrierTimer = null;
+$('carrier-form').onsubmit = e => e.preventDefault();
+$('carrier-form').onchange = () => {
+  const f = carrierFilters();
+  for (const k in f) save('carrier-' + k, f[k]);
+  clearTimeout(carrierTimer);
+  carrierTimer = setTimeout(() => { toTop(); if (place()?.pos) load(); }, 500);   // you may be ticking several
+};
+
 // --- Route ---
 const itemsLeft = s => s.items.filter(i => !scanned.has(i.id)).length;
 // A tick you set yourself wins; otherwise a stop is done once it's all scanned, or you've been and gone
-const isDone = s => s.ticked ?? (itemsLeft(s) === 0 || !!(s.arrived && ship?.system !== s.system));
+const isDone = s => s.ticked ?? ((!s.carrier && itemsLeft(s) === 0) || !!(s.arrived && ship?.system !== s.system));
 const keepRoute = () => save(keepFor(cmdr), JSON.stringify(route));
 const apart = (a, b) => Math.hypot(...a.map((v, k) => v - b[k]));
 const jumps = d => !ship?.jump_range ? '–' : d < 0.01 ? '0' : '≥ ' + num(Math.ceil(d / ship.jump_range));
@@ -384,8 +458,90 @@ function switchCommander(id) {
 }
 
 function noteArrival() {
-  const stop = route?.stops.find(s => s.system === ship?.system);
-  if (stop && !stop.arrived) { stop.arrived = true; keepRoute(); }
+  const here = route?.stops.filter(s => s.system === ship?.system && !s.arrived) || [];   // maybe a carrier too
+  if (here.length) { here.forEach(s => { s.arrived = true; }); keepRoute(); }
+}
+
+/** Every point on the route in order, including both ends. Routes from earlier versions have no start. */
+const routePoints = () => [route.start, ...route.stops.map(s => s.pos), route.dest.pos];
+/** Work out the distances again after adding or removing a stop. */
+function measureRoute() {
+  const p = routePoints(), legs = p.slice(1).map((b, k) => apart(p[k], b));
+  route.stops.forEach((s, k) => { s.leg = legs[k]; });
+  route.last_leg = legs.at(-1);
+  route.length = legs.reduce((a, b) => a + b, 0);
+}
+
+// Carriers suggested for each leg, or null: route.offers[k] is for the leg that ends at stop k
+let offerId = 0, offering = false;
+async function loadOffers() {
+  const r = route;
+  if (!$('suggest').checked || !r?.start) return;
+  const filters = carrierFilters(), key = JSON.stringify(filters) + new Date().toDateString();
+  if (r.offersFor === key) return;
+  const id = ++offerId;
+  r.offersFor = key; r.offers = null; offering = true;
+  render();
+  try {
+    const d = await post('/api/carriers/route', {points: routePoints(), skip: r.stops.filter(s => s.carrier).map(s => s.carrier.id), ...filters});
+    if (id !== offerId) return;
+    r.offers = d.offers;
+  } catch (e) {
+    if (id !== offerId) return;
+    r.offersFor = null;
+    showError(e);
+  }
+  offering = false;
+  if (r === route) keepRoute();
+  if (view === 'route') render();
+}
+
+function changeStops(change) {
+  offerId++; offering = false;   // an answer still on its way would be for the old legs
+  change();
+  measureRoute(); noteArrival(); keepRoute(); render(); loadOffers();
+}
+const addCarrier = (k, c) => changeStops(() => {
+  route.stops.splice(k, 0, {system: c.system, id64: c.id64, pos: c.pos, items: [], carrier: c});
+  route.offers.splice(k, 1, null, null);
+});
+const removeCarrier = k => changeStops(() => {
+  const [s] = route.stops.splice(k, 1);
+  if (route.offers) route.offers.splice(k, 2, s.now || s.carrier); else route.offersFor = null;
+});
+
+async function checkCarriers(button) {
+  const r = route, stops = r.stops.filter(s => s.carrier);
+  button.disabled = true;
+  try {
+    const now = (await post('/api/carriers/check', {ids: stops.map(s => s.carrier.id)})).carriers;
+    for (const s of stops) s.now = now[s.carrier.id] ?? null;   // null: no longer listed
+    if (r === route) keepRoute();
+    if (!stops.some(s => carrierWarnings(s).length)) toast(t('carriers_same'), 3000);
+    showError();
+  } catch (e) { showError(e); }
+  render();
+}
+/** What has changed since a carrier was added. */
+function carrierWarnings(s) {
+  if (s.now === undefined) return [];
+  if (!s.now) return [t('carrier_gone')];
+  return [s.now.system !== s.system && t('carrier_moved', {system: s.now.system}),
+    s.now.landing !== s.carrier.landing && t('carrier_landing', {landing: t('landing_' + s.now.landing)})].filter(Boolean);
+}
+const carrierFacts = c => [Object.assign(icon('carrier'), {className: 'icon category'}), el('b', {textContent: carrierName(c)}), ` · ${t('landing_' + c.landing)} · ${lastSeen(c)} `, ...(c.services.length ? serviceTags(c) : [])];
+const carrierCell = (s, k) => el('td', {className: 'names'}, ...carrierFacts(s.now || s.carrier),
+  ...carrierWarnings(s).map(w => el('div', {className: 'warn', textContent: w})),
+  el('button', {type: 'button', className: 'pill find', textContent: t('remove'), onclick: () => removeCarrier(k)}));
+
+/** A suggestion for the leg ending at stop k, unless that leg is behind you. */
+function offerRow(k) {
+  const c = $('suggest').checked && route.offers?.[k], next = route.stops[k];
+  if (!c || (next && isDone(next))) return [];
+  const p = routePoints(), extra = Math.max(apart(p[k], c.pos) + apart(c.pos, p[k + 1]) - apart(p[k], p[k + 1]), 0);
+  return [el('tr', {className: 'offer'}, el('td'), el('td', {textContent: c.system}),
+    el('td', {className: 'num', colSpan: 2, textContent: t('offer_adds', {distance: lightYears(extra)})}), el('td', {}, ...carrierFacts(c)),
+    el('td', {className: 'links'}, el('button', {type: 'button', className: 'pill find', textContent: t('add_stop'), onclick: () => addCarrier(k, c)}), ...carrierLinks(c)))];
 }
 
 function routeItems(s, auto) {
@@ -401,31 +557,33 @@ function renderRoute() {
 
   const next = route.stops.find(s => !isDone(s));
   const soon = new Set(route.stops.filter(s => !isDone(s)).slice(0, AUTO_ROWS));
-  const body = route.stops.map((s, n) => el('tr', {className: isDone(s) ? 'done' : s === next ? 'next' : ''},
+  const body = route.stops.flatMap((s, n) => [...offerRow(n), el('tr', {className: isDone(s) ? 'done' : s === next ? 'next' : ''},
     el('td', {}, el('input', {type: 'checkbox', checked: isDone(s), ariaLabel: t('stop_done', {system: s.system}), onchange: e => { s.ticked = e.target.checked; keepRoute(); render(); }})),
     el('td', {textContent: `${n + 1}. ${s.system}`, className: ship?.system === s.system ? 'here' : ''}),
     el('td', {className: 'num', textContent: ly(s.leg)}), el('td', {className: 'num', textContent: jumps(s.leg)}),
-    routeItems(s, soon.has(s)),
-    el('td', {className: 'links'}, ...systemLinks(s))));
-  body.push(el('tr', {className: next ? '' : 'next'}, el('td'), el('td', {textContent: t('stop_destination', {system: route.dest.system})}),
+    s.carrier ? carrierCell(s, n) : routeItems(s, soon.has(s)),
+    el('td', {className: 'links'}, ...(s.carrier ? carrierLinks({...s.carrier, system: s.system}) : systemLinks(s))))]);
+  body.push(...offerRow(route.stops.length), el('tr', {className: next ? '' : 'next'}, el('td'), el('td', {textContent: t('stop_destination', {system: route.dest.system})}),
     el('td', {className: 'num', textContent: ly(route.last_leg)}), el('td', {className: 'num', textContent: jumps(route.last_leg)}), el('td'),
     el('td', {className: 'links'}, ...systemLinks(route.dest))));
   $('table').tBodies[0].replaceChildren(...body);
 
   const items = route.stops.reduce((n, s) => n + s.items.length, 0), left = route.stops.reduce((n, s) => n + itemsLeft(s), 0);
   const extra = (route.length / route.direct - 1).toLocaleString(start.code, {style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1});
-  const target = next || route.dest;
+  const target = next || route.dest, added = route.stops.filter(s => s.carrier).length;
   $('summary').replaceChildren(
     t(route.genus || route.category ? 'route_length_type' : 'route_length', {from: route.from, to: route.dest.system, type: route.genus ? shown(route.genus) : categoryName(route.category), length: lightYears(route.length), extra, direct: lightYears(route.direct)}) + ' ' +
-    t(left < items ? 'route_counts_scanned' : 'route_counts', {stops: t('route_stops', {n: route.stops.length}), items: t('route_items', {n: items}), done: items - left}),
+    t(left < items ? 'route_counts_scanned' : 'route_counts', {stops: t('route_stops', {n: route.stops.length - added}), items: t('route_items', {n: items}), done: items - left}) + (added ? ' ' + t('route_carriers', {n: added}) : ''),
     el('br'),
     (!route.stops.length ? t('route_nothing') : ship?.pos ? t('route_next_distance', {system: target.system, distance: lightYears(apart(ship.pos, target.pos))}) : t('route_next', {system: target.system})) + '  ',
-    ...(route.stops.length ? [copyButton(target.system)] : []));
+    ...(route.stops.length ? [copyButton(target.system)] : []),
+    ...(added ? [el('button', {type: 'button', className: 'pill', title: t('check_carriers_title'), textContent: t('check_carriers'), onclick: e => checkCarriers(e.target)})] : []),
+    ...(offering ? ['  ' + t('carriers_looking')] : $('suggest').checked && !added && route.offers?.every(c => !c) ? ['  ' + t('route_no_carriers')] : []));
 }
 
 async function plot() {
   if (!place()?.pos) return showError(new Error(t('position_unknown')));
-  const from = place().system, genus = $('genus').value, category = $('category').value;
+  const from = place().system, begin = place().pos, genus = $('genus').value, category = $('category').value;
   $('plot').disabled = true; $('plot').textContent = t('plotting');
   try {
     const query = params({dest: $('dest').value, percent: $('percent').value, max_stops: $('max-stops').value, genus, category});
@@ -435,7 +593,7 @@ async function plot() {
       await new Promise(done => setTimeout(done, 1500));
     }
     const {progress, ...plan} = r;
-    route = {...plan, from, genus, category};
+    route = {...plan, from, start: begin, genus, category};
     showError(); noteArrival(); keepRoute(); await load();
     if (progress.failed && view === 'route') showProgress(progress);
   } catch (e) { showError(e); }
@@ -445,6 +603,12 @@ async function plot() {
 $('route-form').onsubmit = e => { e.preventDefault(); for (const k of ['dest', 'percent', 'max-stops']) save(k, $(k).value); plot(); };
 $('percent-slider').oninput = () => { $('percent').value = $('percent-slider').value; };
 $('percent').oninput = () => { $('percent-slider').value = $('percent').value; };
+$('suggest').checked = saved('suggest', '') === 'on';
+$('suggest').onchange = () => {
+  save('suggest', $('suggest').checked ? 'on' : 'off');
+  render(); loadOffers();
+  if ($('suggest').checked && route && !route.start) toast(t('replot'), 4000);
+};
 $('dest').value = saved('dest', '');
 $('percent').value = $('percent-slider').value = saved('percent', '5');
 $('max-stops').value = saved('max-stops', '');
@@ -618,7 +782,7 @@ $('radius').oninput = () => { $('radius-slider').value = toSlider(radius()); rad
 // Dragging only filters what's already here; anything more is fetched once you let go
 $('radius-slider').oninput = () => { $('radius').value = fromSlider(+$('radius-slider').value); render(); };
 $('radius-slider').onchange = () => radiusChanged(0);
-$('refresh').onclick = async () => { try { await api('/api/refresh?' + params(), {method: 'POST'}); bodies.clear(); asked.clear(); load(); if (view === 'route') toast(t('replot'), 4000); } catch (e) { showError(e); } };
+$('refresh').onclick = async () => { try { await api('/api/refresh?' + params(), {method: 'POST'}); bodies.clear(); asked.clear(); carriers.when = 0; if (route) route.offersFor = null; load(); if (view === 'route') toast(t('replot'), 4000); } catch (e) { showError(e); } };
 
 $('region').value = saved('region', '0');
 $('category').value = saved('category', '');
