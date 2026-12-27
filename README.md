@@ -4,7 +4,7 @@
 
 A free Windows app for Elite Dangerous explorers. It lists every codex item you haven't scanned, from biologicals and geology to anomalies and Guardian sites, with the nearest place each one has been reported and how far it is from your ship.
 
-![Codex Finder listing missing biologicals near Sagittarius A*](docs/screenshot.png)
+![Codex Finder listing missing codex items near Sagittarius A*](docs/screenshot.png)
 
 - **Nearest items:** each missing item, its nearest reported system, and which body it's on
 - **Best stops:** systems with several things you're missing
