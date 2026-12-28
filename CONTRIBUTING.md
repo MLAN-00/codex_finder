@@ -67,8 +67,8 @@ The installer's one extra question is in `installer/CodexFinder.iss`.
 3. Commit and push, then wait for the tests to pass on GitHub.
 4. Push a matching tag. A tag with a dash is marked as a beta:
    ```
-   git tag v0.10.0-beta
-   git push origin v0.10.0-beta
+   git tag v0.11.0-beta
+   git push origin v0.11.0-beta
    ```
 5. GitHub builds the installer, portable zip and checksums into a **draft** release. Try them, then press **Publish**.
 
