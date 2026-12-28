@@ -1,4 +1,5 @@
 # Builds dist/CodexFinder/CodexFinder.exe:  python -m PyInstaller --noconfirm CodexFinder.spec
+import shutil
 import sys
 
 from PyInstaller.utils.win32 import versioninfo as v
@@ -26,3 +27,5 @@ a = Analysis(
 exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name="CodexFinder", console=False,
           icon="assets/logo.ico", version=version)
 coll = COLLECT(exe, a.binaries, a.datas, name="CodexFinder")
+# Must sit beside the .exe. Without it, the portable version won't start when extracted with Windows' own Extract All
+shutil.copy(SPECPATH + "/installer/CodexFinder.exe.config", coll.name)
