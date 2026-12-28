@@ -13,7 +13,7 @@ import threading
 import uuid
 from pathlib import Path
 
-VERSION = "0.11.0"
+VERSION = "0.11.1"
 DEVELOPER = "LangForge"
 COPYRIGHT = f"2026 {DEVELOPER}"  # keep in step with LICENSE
 PROJECT_URL = "https://github.com/MLAN-00/codex_finder"
