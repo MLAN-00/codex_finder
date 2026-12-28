@@ -44,6 +44,8 @@ You need 64-bit Windows 10 or 11.
 
 **Get the latest reports.** **Update locations** fetches the newest reports for the items you're looking at. They also renew every 7 days. **Refresh map** checks for items reported in new areas, and happens by itself once a day while the app is open.
 
+**Update the app.** When there's a new version, a banner appears at the top with a download for the kind of copy you have, the installer or the portable zip. Close Codex Finder before running the installer. For the portable version, extract the new zip and use that folder instead. Your settings and scans are kept either way. **Not now** hides the banner until the next version.
+
 **Change the theme.** **Settings > Theme** has System, Light, Dark and Elite Dangerous. The Elite theme uses your own HUD colours if you've changed them in the game. You can also paste a theme link from the [HUD colour theme editor](https://arkku.com/elite/hud_editor/).
 
 ![Codex Finder in the Elite Dangerous theme](docs/screenshot-elite.png)
@@ -77,7 +79,7 @@ You need 64-bit Windows 10 or 11.
 - Your journals are read on your PC and never uploaded. They're never changed.
 - For the Elite theme, it also reads the game's HUD colour file. That's never changed either.
 - To look things up, the app sends system names and system ID numbers to Canonn and Spansh. These can include where you are or where you're going. To find carriers, it sends Spansh your position, or the place you're measuring from, when you open the app, move or change the filters. For carriers on a route, it sends points along the way. It doesn't send your commander name or account ID.
-- It asks GitHub once a day whether there's a new version. You can turn this off in **Settings**.
+- It asks GitHub whether there's a new version when it opens, then once a day. You can turn this off in **Settings**.
 - There are no adverts, accounts or tracking.
 - Settings and downloads are kept in `%LOCALAPPDATA%\LangForge\CodexFinder`.
 

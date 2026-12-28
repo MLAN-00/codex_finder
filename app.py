@@ -3,6 +3,7 @@ import json
 import logging
 import math
 import os
+import random
 import secrets
 import threading
 import urllib.parse
@@ -118,6 +119,10 @@ def overview(items, found, wanted):
     return {"found": len(found), "total": len(items), "genera": sorted({items[i]["genus"] for i in wanted})}
 
 
+# The game's rare coffees. The button names a different one each time the page opens.
+COFFEES = ("Void Extract Coffee", "Goman Yaupon Coffee", "CD-75 Kitten Brand Coffee", "Any Na Coffee")
+
+
 def page_choices():
     """What the page has been asked to remember: filters, distances and each commander's route."""
     return config.read_json(config.DATA_DIR / "page.json", {})
@@ -144,7 +149,7 @@ def index():
     names = [{"id": i, "name": language.region(i, n)} for i, n in enumerate(regions.NAMES) if n]
     licence = (HERE / "LICENSE").read_text("utf-8")
     return render_template("index.html", regions=names, categories=codex.CATEGORIES, services=carriers.SERVICES, about=config, licence=licence, t=language.html, languages=language.NAMES,
-                           theme=themes.chosen(), colours=themes.custom(),
+                           theme=themes.chosen(), colours=themes.custom(), coffee_name=random.choice(COFFEES),
                            start={"token": TOKEN, "saved": page_choices(), **language.details(code)})
 
 

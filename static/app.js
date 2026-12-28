@@ -732,14 +732,36 @@ async function mark(item, on) {
   catch (e) { showError(e); }
 }
 
+/** A new version gets a banner. "Not now" leaves only the link at the bottom, until there's a newer one still. */
+let lastUpdate = '';
+function showUpdate(u) {
+  const now = JSON.stringify(u ?? null);
+  if (now === lastUpdate) return;       // so screen readers announce it once
+  lastUpdate = now;
+  if (u) {
+    $('update').textContent = $('update-version').textContent = t('new_version', {version: u.version});
+    $('update').href = $('update-notes').href = u.url;
+    const link = $('update-download'), portable = u.kind === 'portable';
+    link.hidden = !u.download;          // when run from source, there's nothing to download
+    if (u.download) {
+      link.href = u.download;
+      link.textContent = portable ? t('update_portable') : t('update_setup');
+      link.title = portable ? t('update_portable_title') : t('update_setup_title');
+    }
+  }
+  const skipped = !u || saved('update-skipped', '') === u.version;
+  $('update-banner').hidden = skipped;
+  $('update').hidden = !u || !skipped;
+  $('update-later').onclick = () => { save('update-skipped', u.version); $('update-banner').hidden = true; $('update').hidden = false; };
+}
+
 let pollTimer = null;
 async function poll() {
   let wait = 5000;
   try {
     const s = await api('/api/state');
     showMap(s.map);
-    $('update').hidden = !s.update;
-    if (s.update) { $('update').href = s.update.url; $('update').textContent = t('new_version', {version: s.update.version}); }
+    showUpdate(s.update);
     if (!s.commander) {
       ship = null; lastShip = '';
       if (!askedForFolder) { askedForFolder = true; openSettings(); }
